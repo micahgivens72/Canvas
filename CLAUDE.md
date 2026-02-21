@@ -72,10 +72,10 @@ A real-time AI collaborator for in-person conversations. Sits on a shared screen
 - Queue multiple speak outputs — never overlap speech.
 
 ## API Routes
-- `POST /api/triage` — Listener agent (Haiku, fast)
-- `POST /api/research` — Researcher agent (Sonnet + web_search tool)
-- `POST /api/facilitate` — Facilitator agent (Sonnet)
-- `POST /api/connect` — Connector agent (Sonnet)
+- `POST /api/triage` — Listener agent (Sonnet 4.6, fast)
+- `POST /api/research` — Researcher agent (Opus 4.6 + web_search tool)
+- `POST /api/facilitate` — Facilitator agent (Sonnet 4.6)
+- `POST /api/connect` — Connector agent (Opus 4.6)
 - All routes: validate input, call Anthropic, parse response JSON, handle errors. Never expose API key to client.
 
 ### How to enable web_search in the Researcher route:
@@ -121,13 +121,13 @@ Users can drag PDF/image/text/CSV onto Canvas. Read via FileReader, store as con
 
 **After each task**: run tests → commit → update this tracker → log any bugs below
 
-### Phase 0: Foundation
-- [ ] `vitest.config.ts` — test runner with jsdom + react plugin
-- [ ] `lib/env.ts` — validate ANTHROPIC_API_KEY at startup
-- [ ] `theme/tokens.ts` — all design tokens (colors, fonts, agent border colors)
-- [ ] `lib/parseAgentResponse.ts` — defensive JSON parser
-- [ ] Font setup in `layout.tsx` (Newsreader, DM Sans, JetBrains Mono)
-- [ ] `lib/parseAgentResponse.test.ts` — unit tests
+### Phase 0: Foundation ✅
+- [x] `vitest.config.ts` — test runner with jsdom + react plugin
+- [x] `lib/env.ts` — validate ANTHROPIC_API_KEY at startup
+- [x] `theme/tokens.ts` — all design tokens (colors, fonts, agent border colors)
+- [x] `lib/parseAgentResponse.ts` — defensive JSON parser
+- [x] Font setup in `layout.tsx` (Newsreader, DM Sans, JetBrains Mono)
+- [x] `lib/parseAgentResponse.test.ts` — unit tests (17 passing)
 
 ### Phase 1: API Routes
 - [ ] `app/api/triage/route.ts` — Listener (Sonnet 4.6)
