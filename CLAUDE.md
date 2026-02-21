@@ -4,11 +4,11 @@
 A real-time AI collaborator for in-person conversations. Sits on a shared screen, listens via mic, speaks back, researches topics live, and shows findings on screen. It's a third participant — not a note-taker.
 
 ## Tech Stack
-- Next.js 14 (App Router, TypeScript), Tailwind CSS
+- Next.js 16 (App Router, TypeScript), Tailwind CSS v4
 - Speech-to-text: Web Speech API (Chrome only)
 - Text-to-speech: Web Speech Synthesis API
 - AI: Anthropic Claude API with `web_search_20250305` tool
-- Streaming: Vercel AI SDK (`ai` package)
+- Streaming: Vercel AI SDK (`ai` package) — installed but not used yet; using raw SDK
 - Testing: Vitest + React Testing Library + MSW
 
 ## Multi-Agent Architecture
@@ -129,24 +129,25 @@ Users can drag PDF/image/text/CSV onto Canvas. Read via FileReader, store as con
 - [x] Font setup in `layout.tsx` (Newsreader, DM Sans, JetBrains Mono)
 - [x] `lib/parseAgentResponse.test.ts` — unit tests (17 passing)
 
-### Phase 1: API Routes
-- [ ] `app/api/triage/route.ts` — Listener (Sonnet 4.6)
-- [ ] `app/api/research/route.ts` — Researcher (Opus 4.6 + web_search)
-- [ ] `app/api/facilitate/route.ts` — Facilitator (Sonnet 4.6)
-- [ ] `app/api/connect/route.ts` — Connector (Opus 4.6)
-- [ ] Route tests via MSW
+### Phase 1: API Routes ✅
+- [x] `app/api/triage/route.ts` — Listener (Sonnet 4.6)
+- [x] `app/api/research/route.ts` — Researcher (Opus 4.6 + web_search)
+- [x] `app/api/facilitate/route.ts` — Facilitator (Sonnet 4.6)
+- [x] `app/api/connect/route.ts` — Connector (Opus 4.6)
+- [x] Route tests (19 passing, mocked Anthropic SDK)
 
-### Phase 2: Static UI Shell
-- [ ] `components/ErrorBoundary.tsx`
-- [ ] `components/Toast.tsx` + `hooks/useToast.ts`
-- [ ] `components/layout/TopBar.tsx`
-- [ ] `components/layout/TranscriptPanel.tsx`
-- [ ] `components/layout/CanvasPanel.tsx`
-- [ ] `components/cards/ResearchCard.tsx`
-- [ ] `components/cards/FacilitatorCard.tsx`
-- [ ] `components/cards/ConnectorCard.tsx`
-- [ ] `components/cards/ErrorCard.tsx`
-- [ ] Component render tests
+### Phase 2: Static UI Shell ✅
+- [x] `components/ErrorBoundary.tsx`
+- [x] `components/Toast.tsx` + `hooks/useToast.ts`
+- [x] `components/layout/TopBar.tsx`
+- [x] `components/layout/TranscriptPanel.tsx`
+- [x] `components/layout/CanvasPanel.tsx`
+- [x] `components/cards/ResearchCard.tsx`
+- [x] `components/cards/FacilitatorCard.tsx`
+- [x] `components/cards/ConnectorCard.tsx`
+- [x] `components/cards/ErrorCard.tsx`
+- [x] Component render tests (24 passing)
+- [x] Shell layout wired into `app/page.tsx`
 
 ### Phase 3: Speech I/O
 - [ ] `hooks/useSpeechRecognition.ts`
@@ -180,7 +181,8 @@ Users can drag PDF/image/text/CSV onto Canvas. Read via FileReader, store as con
 ## Known Bugs & Lessons
 > Every bug gets logged here. Read this before writing any code.
 
-_(none yet — format: BUG: [what] → FIX: [what] → RULE: [never/always do X])_
+- BUG: Route tests failed — `vi.clearAllMocks()` wiped Anthropic constructor mock → FIX: Use `class MockAnthropic` instead of `vi.fn().mockImplementation()` → RULE: Use class-based mocks for SDK constructors, not `vi.fn().mockImplementation()`
+- BUG: Component tests failed — jsdom doesn't auto-cleanup between tests and doesn't implement `scrollIntoView` → FIX: Added `test/setup.ts` with explicit `cleanup()` afterEach and `Element.prototype.scrollIntoView` stub → RULE: Always configure `test/setup.ts` with RTL cleanup + browser API stubs for jsdom
 
 ## Decisions Log
 > Decisions made during development. Persists across sessions.
@@ -197,7 +199,7 @@ _(none yet — format: BUG: [what] → FIX: [what] → RULE: [never/always do X]
 npm run dev          # Dev server localhost:3000 (Chrome only)
 npm run build        # Production build
 npm test             # Run all tests
-npm test -- --watch  # Watch mode
+npm run test:watch   # Watch mode
 ```
 
 ## Rules
