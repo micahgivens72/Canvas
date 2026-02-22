@@ -1,16 +1,17 @@
 export const colors = {
   bg: "#F5F3EF",
   surface: "#FFFFFF",
+  ink: "#0A0A0A",
   text: "#1A1A1A",
-  textMuted: "#6B6B6B",
+  secondary: "#6B6560",
+  muted: "#A09A93",
+  faint: "#E5E1DB",
   accent: "#C17832",
-  border: "#E5E2DC",
-
-  // Agent-specific colors
-  research: "#3670B5",
-  facilitator: "#C17832",
-  connector: "#2D8E5C",
-  error: "#C13232",
+  accentLight: "rgba(193,120,50,0.06)",
+  blue: "#3670B5",
+  green: "#2D8E5C",
+  danger: "#B8463E",
+  backdrop: "#CCC8C0",
 } as const;
 
 export const fonts = {
@@ -29,22 +30,14 @@ export const spacing = {
 } as const;
 
 export const radii = {
-  sm: "4px",
-  md: "8px",
-  lg: "12px",
+  sm: "2px",
+  md: "4px",
+  lg: "10px",
 } as const;
 
 export const shadows = {
-  card: "0 1px 3px rgba(0, 0, 0, 0.08)",
-  cardHover: "0 2px 8px rgba(0, 0, 0, 0.12)",
+  panel: "0 16px 60px rgba(10,10,10,0.16), 0 2px 6px rgba(10,10,10,0.04)",
 } as const;
 
-export const tokens = {
-  colors,
-  fonts,
-  spacing,
-  radii,
-  shadows,
-} as const;
-
+export const tokens = { colors, fonts, spacing, radii, shadows } as const;
 export default tokens;

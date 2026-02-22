@@ -93,26 +93,78 @@ Claude sometimes wraps JSON in markdown fences or adds preamble text. The parser
 5. Validate required fields exist for each agent type
 6. Return a typed result or a structured error — never crash
 
+## Design Reference
+**Reference file**: `docs/reference-ui.tsx` — the canonical UI/UX to match. Read this before building any UI.
+
 ## Design Tokens (theme/tokens.ts)
 All components reference tokens — never hardcode colors/fonts. Skin is swappable.
 ```
-bg: "#F5F3EF", surface: "#FFFFFF", text: "#1A1A1A", accent: "#C17832"
-research: "#3670B5", facilitator: "#C17832", connector: "#2D8E5C"
+bg: "#F5F3EF", surface: "#FFFFFF", ink: "#0A0A0A", text: "#1A1A1A"
+secondary: "#6B6560", muted: "#A09A93", faint: "#E5E1DB"
+accent: "#C17832", accentLight: "rgba(193,120,50,0.06)"
+blue: "#3670B5", green: "#2D8E5C", danger: "#B8463E"
 fonts: serif (Newsreader), sans (DM Sans), mono (JetBrains Mono)
 ```
-- Research cards: blue left border. Facilitator cards: amber. Connector cards: green.
 
-## Layout
-- Left panel (40%): Live transcript — scrolling speech with timestamps
-- Right panel (60%): Canvas — agent cards + input bar at bottom
-- Top bar: Logo, timer, hand-raise indicator, participant dots
+## UI Design Philosophy
+Canvas is a **floating panel** centered on a gray backdrop, not a full-screen app. Think of it like a smart artifact sitting on the shared screen.
+
+### Unified Voice
+- All agent output is branded as **"Canvas"** with the amber accent — the multi-agent system is invisible to users.
+- No separate Research/Facilitator/Connector card types. One card style: amber left border, accentLight background, Flower icon + "CANVAS" mono label.
+- Agent types only matter internally (backend routing). The user sees a single thinking partner.
+
+### Layout — Single Panel
+- **Floating window**: 520×700 default, maximizable to fullscreen. Centered on `#CCC8C0` backdrop.
+- **Title bar** (40px): Flower icon + "CANVAS" mono label + status dot + timer + "ADDING" badge when preparing + maximize button.
+- **Ticker** (32px): Single-line showing latest speaker — avatar dot + italic quoted text. Replaces a full transcript panel. Animates in with `tickerSlide`.
+- **Canvas area** (flex): Scrolling stream of Canvas contributions + user questions. Auto-scrolls to bottom.
+- **File chips**: Shown in a slim bar above input when files are dropped.
+- **Input bar**: Textarea + send button. "Ask Canvas anything..." placeholder. Accent border on focus.
+- **Footer**: Participant dots (left) + contribution counter (right).
+
+### Start Screen
+Before going live, show a start screen with:
+- Flower icon (large, dimmed)
+- "Your thinking partner is ready" (serif, 22px)
+- Description text
+- "Who's here" section with participant chips (avatar + name) + "+ Add" button
+- "Start →" button (dark, full-width)
+
+### Flower Icon
+Pixel-art 5×5 SVG. 4 amber petals + 1 ink center. Animates with `breathe` (rotate + scale). Used everywhere: title bar, canvas cards, start screen, thinking indicator, drop zone overlay.
+
+### Animations (critical — these give Canvas its character)
+- `breathe`: Flower rotates 180° and scales to 1.45× over 4s, ease in/out
+- `fadeUp`: Cards slide up 5px and fade in over 0.2–0.3s
+- `tickerSlide`: Ticker text slides up 3px and fades in over 0.2s
+- `pulse`: Status dots fade to 0.35 opacity over 2s
+- `handPulse`: Amber inset border pulses on the whole panel (1.2s) when Canvas is about to contribute
+- `dropGlow`: Amber inset border pulses (1s) during file drag-over
+- `dotPulse`: Thinking dots fade 0.3→1 opacity, staggered 0.2s each
+
+### Canvas Cards
+- **Canvas response**: `accentLight` bg, `accent` 3px left border, rounded 2px. Flower icon + "CANVAS" mono label header. Serif body text (13px, 1.6 line-height). Supports **bold** and numbered lists.
+- **User question**: `surface` bg, `faint` 1px border, rounded 2px. "YOU ASKED" mono label. Sans body text.
+- **Thinking**: Same as Canvas card but only shows Flower + "CANVAS" label + 3 animated dots.
+- **Error**: Inline in canvas stream, not a separate card type. Graceful "couldn't process" text.
+
+### Hand-Raise Flow
+When Canvas is about to contribute:
+1. `handRaised` = true → panel border pulses amber (`handPulse`), title bar shows ✋ + "ADDING" badge
+2. 1.5s delay (let people notice)
+3. `handRaised` = false, `thinking` = true → thinking indicator appears in canvas area
+4. Response arrives → canvas card appears with `fadeUp`
+
+### Drop Zone
+Full overlay on panel with Flower (28px) + "Drop into the conversation" (serif) + "Canvas will weave this into context" (sans, secondary).
 
 ## Drag-and-Drop Files
-Users can drag PDF/image/text/CSV onto Canvas. Read via FileReader, store as context, feed to agents on next cycle. Max 10MB. Show FileChip in footer. Show DropZone overlay when dragging.
+Users can drag PDF/image/text/CSV onto Canvas. Read via FileReader, store as context, feed to agents on next cycle. Max 10MB. Show file chips in slim bar above input. Show DropZone overlay when dragging.
 
 ## Error Handling
 - React ErrorBoundary wrapping the app — shows friendly fallback on crash
-- Agent failures show an ErrorCard ("Couldn't complete that research") — never crash the app
+- Agent failures show inline error in canvas stream — never crash the app
 - Toast notifications for user errors (mic denied, file too big, wrong browser)
 - `lib/env.ts` validates ANTHROPIC_API_KEY exists at startup
 
@@ -136,18 +188,24 @@ Users can drag PDF/image/text/CSV onto Canvas. Read via FileReader, store as con
 - [x] `app/api/connect/route.ts` — Connector (Opus 4.6)
 - [x] Route tests (19 passing, mocked Anthropic SDK)
 
-### Phase 2: Static UI Shell ✅
-- [x] `components/ErrorBoundary.tsx`
-- [x] `components/Toast.tsx` + `hooks/useToast.ts`
-- [x] `components/layout/TopBar.tsx`
-- [x] `components/layout/TranscriptPanel.tsx`
-- [x] `components/layout/CanvasPanel.tsx`
-- [x] `components/cards/ResearchCard.tsx`
-- [x] `components/cards/FacilitatorCard.tsx`
-- [x] `components/cards/ConnectorCard.tsx`
-- [x] `components/cards/ErrorCard.tsx`
-- [x] Component render tests (24 passing)
-- [x] Shell layout wired into `app/page.tsx`
+### Phase 2: Static UI Shell — REBUILDING (new design)
+Previous split-panel UI replaced with floating-panel design per `docs/reference-ui.tsx`.
+- [x] `components/ErrorBoundary.tsx` (kept from v1)
+- [x] `components/Toast.tsx` + `hooks/useToast.ts` (kept from v1)
+- [ ] `components/Flower.tsx` — pixel-art brand icon with breathe animation
+- [ ] `components/TitleBar.tsx` — Flower + CANVAS label + status dot + timer + ADDING badge + maximize
+- [ ] `components/StartScreen.tsx` — "Your thinking partner is ready" + participant chips + Start button
+- [ ] `components/Ticker.tsx` — latest speaker one-liner with tickerSlide animation
+- [ ] `components/CanvasCard.tsx` — unified Canvas response card (amber accent, markdown rendering)
+- [ ] `components/UserCard.tsx` — "You asked" user question card
+- [ ] `components/ThinkingIndicator.tsx` — animated dots thinking state
+- [ ] `components/CanvasInput.tsx` — textarea + send button
+- [ ] `components/DropZone.tsx` — full-overlay drop zone with Flower
+- [ ] `components/FileChip.tsx` — dropped file chips
+- [ ] CSS keyframe animations (breathe, fadeUp, tickerSlide, pulse, handPulse, dropGlow, dotPulse)
+- [ ] `app/page.tsx` — floating panel shell wiring all components
+- [ ] Component render tests (updated)
+- [ ] Remove old split-panel components (TopBar, TranscriptPanel, CanvasPanel, agent-typed cards)
 
 ### Phase 3: Speech I/O
 - [ ] `hooks/useSpeechRecognition.ts`
@@ -161,20 +219,21 @@ Users can drag PDF/image/text/CSV onto Canvas. Read via FileReader, store as con
 - [ ] Silence detection (2s), turn counter (every 3 turns)
 - [ ] AbortController per cycle
 - [ ] Rate limiter + output queue (15s)
+- [ ] Hand-raise flow (1.5s amber border pulse before thinking)
 - [ ] Parallel dispatch via Promise.allSettled
-- [ ] "Researching…" skeleton card while in-flight
+- [ ] Thinking indicator while in-flight
 - [ ] Orchestration tests (mocked routes)
 
 ### Phase 5: Drag-and-Drop Files
-- [ ] `components/DropZone.tsx`
-- [ ] `components/FileChip.tsx`
 - [ ] `hooks/useFileContext.ts` (FileReader, 10MB limit, type validation)
+- [ ] File drop integration with DropZone overlay
+- [ ] File chip display in footer bar
 - [ ] File drop tests
 
 ### Phase 6: Wire-up & Integration
 - [ ] Wire all hooks into `app/page.tsx`
-- [ ] Session timer in TopBar
-- [ ] Participant dots (static count of 2, stubbed)
+- [ ] Session timer in TitleBar
+- [ ] Participant setup on StartScreen
 - [ ] `npm run build` passes clean
 - [ ] Integration smoke test
 
@@ -193,6 +252,8 @@ Users can drag PDF/image/text/CSV onto Canvas. Read via FileReader, store as con
 - **Connector summary**: Deferred — revisit in Phase 4. For now, send last 20 raw turns.
 - **Participant dots**: Stubbed at 2 for now — no speaker detection.
 - **Chrome check**: Add upfront toast if not Chrome, disable mic gracefully.
+- **UI redesign (Phase 2 rebuild)**: Switched from split-panel (40/60 transcript/canvas) to floating single-panel (520×700 maximizable). Unified "Canvas" voice instead of separate agent-typed cards. Ticker replaces full transcript. Reference: `docs/reference-ui.tsx`.
+- **Inline styles → Tailwind**: Reference uses inline styles for prototyping. Production uses Tailwind classes + CSS custom properties via `globals.css`. Animations defined as CSS keyframes in globals.
 
 ## Commands
 ```
