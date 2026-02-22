@@ -232,18 +232,25 @@ Previous split-panel UI replaced with floating-panel design per `docs/reference-
 - [x] Wired into `app/page.tsx` — orchestrator drives handRaised, thinking, canvasItems, and TTS
 - [x] Orchestration tests (13 passing, mocked fetch routes)
 
-### Phase 5: Drag-and-Drop Files
-- [ ] `hooks/useFileContext.ts` (FileReader, 10MB limit, type validation)
-- [ ] File drop integration with DropZone overlay
-- [ ] File chip display in footer bar
-- [ ] File drop tests
+### Phase 5: Drag-and-Drop Files ✅
+- [x] `hooks/useFileContext.ts` — FileReader, 10MB limit, type validation (text/CSV/JSON/PDF/images)
+- [x] Content reading (text as string, binary as data URL), duplicate dedup, contextSummary() for agents
+- [x] Wired into `app/page.tsx` handleDrop with error toasts for rejected files
+- [x] File chip display via FileChipBar
+- [x] File context tests (14 passing)
 
-### Phase 6: Wire-up & Integration
-- [ ] Wire all hooks into `app/page.tsx`
-- [ ] Session timer in TitleBar
-- [ ] Participant setup on StartScreen
-- [ ] `npm run build` passes clean
-- [ ] Integration smoke test
+### Phase 6: Wire-up & Integration ✅
+- [x] `lib/agentClient.ts` — auto-detects Tauri vs browser, routes to Rust invoke or fetch
+- [x] `src-tauri/src/agents.rs` — Rust `call_anthropic` command (reqwest + API key from env/.env.local)
+- [x] Agent system prompts + response parsing shared between native and web paths
+- [x] All hooks wired into `app/page.tsx` (transcript, speech, TTS, orchestrator, file context)
+- [x] Session timer in TitleBar ✅ (wired since Phase 2)
+- [x] `npm run build` passes clean
+- [x] `npm run build:desktop` auto-signs with entitlements
+- [x] `npm run install:desktop` builds + copies to /Applications
+- [x] Native macOS speech recognition via SFSpeechRecognizer (replaces Web Speech API)
+- [x] Entitlements.plist with com.apple.security.device.audio-input for mic permission dialog
+- [x] 112 tests passing across 6 test files
 
 ## Known Bugs & Lessons
 > Every bug gets logged here. Read this before writing any code.
@@ -254,6 +261,11 @@ Previous split-panel UI replaced with floating-panel design per `docs/reference-
 - BUG: TypeScript build failed — `SpeechRecognition` type not in standard TS lib → FIX: Use `any` type with eslint-disable for Web Speech API objects → RULE: Web Speech API types don't exist in TS, use `any` with eslint-disable
 - BUG: Tauri dev failed — `cargo` not in PATH after rustup install → FIX: Prefix commands with `export PATH="$HOME/.cargo/bin:$PATH"` → RULE: Shell sessions don't inherit rustup PATH, must set explicitly
 - BUG: Tauri identifier warning — `com.canvas.app` ends with `.app` which conflicts with macOS bundle extension → NOTE: Non-breaking warning, change to `com.canvas.desktop` later
+- BUG: Web Speech API blocked in Tauri WKWebView — `webkitSpeechRecognition` exists but service is "not allowed" → FIX: Replaced with native macOS `SFSpeechRecognizer` via objc2 Rust bindings → RULE: WKWebView doesn't support Web Speech API; use native APIs via Tauri commands
+- BUG: macOS mic permission dialog never appeared — missing `com.apple.security.device.audio-input` entitlement + Tauri ad-hoc signing doesn't embed entitlements → FIX: Created `Entitlements.plist`, added `codesign -s - -f --entitlements` post-build step → RULE: Tauri ad-hoc builds need manual re-signing with entitlements for TCC permissions
+- BUG: macOS TCC cached previous denial, wouldn't re-prompt → FIX: `tccutil reset Microphone com.canvas.app` + `tccutil reset SpeechRecognition com.canvas.app` → RULE: After changing entitlements/plist, reset TCC cache before testing
+- BUG: `SFSpeechRecognizer.requestAuthorization()` never called — macOS silently denies without explicit request → FIX: Added `request_speech_permission` Tauri command called before `start_listening` → RULE: Always call requestAuthorization explicitly for Speech framework
+- BUG: Production .app had no API routes (static export) — agent calls to `/api/*` failed silently → FIX: Added Rust `call_anthropic` command + `agentClient.ts` that auto-detects Tauri vs browser → RULE: All API calls must have a Tauri command fallback for production builds
 
 ## Decisions Log
 > Decisions made during development. Persists across sessions.
@@ -267,17 +279,22 @@ Previous split-panel UI replaced with floating-panel design per `docs/reference-
 - **UI redesign (Phase 2 rebuild)**: Switched from split-panel (40/60 transcript/canvas) to floating single-panel (520×700 maximizable). Unified "Canvas" voice instead of separate agent-typed cards. Ticker replaces full transcript. Reference: `docs/reference-ui.tsx`.
 - **Inline styles → Tailwind**: Reference uses inline styles for prototyping. Production uses Tailwind classes + CSS custom properties via `globals.css`. Animations defined as CSS keyframes in globals.
 - **Native Mac app (Tauri v2)**: Wrapped Next.js in Tauri v2 for native macOS window. Removed gray backdrop, floating panel sizing, custom maximize button, and rounded corners. Window management handled by macOS natively. Config in `src-tauri/tauri.conf.json`.
-- **Static export for production**: `next.config.ts` uses `output: "export"` so Tauri can bundle static files. API routes excluded from production bundle — will need Tauri commands or sidecar for production agent calls.
+- **Static export for production**: `next.config.ts` uses `output: "export"` so Tauri can bundle static files. API routes excluded from production bundle.
 - **Speech attribution**: All speech attributed to first participant (no speaker diarization). Will revisit if multi-speaker detection is needed.
+- **Native speech recognition**: Replaced Web Speech API with macOS `SFSpeechRecognizer` via `objc2-speech` + `objc2-avf-audio` Rust crates. `useSpeechRecognition` auto-detects Tauri vs browser.
+- **Anthropic API in production**: Rust `call_anthropic` command via `reqwest` crate. Reads API key from `ANTHROPIC_API_KEY` env var or `.env.local` file. `lib/agentClient.ts` auto-detects Tauri and routes through invoke.
+- **Entitlements**: macOS requires `com.apple.security.device.audio-input` entitlement for mic TCC dialog. `build:desktop` script auto-signs with `Entitlements.plist` after Tauri build.
+- **File context**: `useFileContext` reads files via FileReader (text as string, binary as dataURL). Max 10MB, type-validated. `contextSummary()` formats for feeding to agents.
 
 ## Commands
 ```
-npm run dev          # Dev server localhost:3000 (web only)
-npm run dev:desktop  # Tauri dev — opens native Mac window
-npm run build        # Next.js production build
-npm run build:desktop # Tauri build — produces .app bundle
-npm test             # Run all tests
-npm run test:watch   # Watch mode
+npm run dev             # Dev server localhost:3000 (web only)
+npm run dev:desktop     # Tauri dev — opens native Mac window
+npm run build           # Next.js production build
+npm run build:desktop   # Tauri build + codesign with entitlements
+npm run install:desktop # Build + copy to /Applications/Canvas.app
+npm test                # Run all tests (112)
+npm run test:watch      # Watch mode
 ```
 
 ## Rules
