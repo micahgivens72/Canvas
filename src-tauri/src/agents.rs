@@ -1,37 +1,25 @@
 use serde::Deserialize;
 use serde_json::Value;
-use std::sync::LazyLock;
+use std::sync::LazyLock; // used in runtime fallback inside get_api_key
 
-static API_KEY: LazyLock<Option<String>> = LazyLock::new(|| {
-    // Try environment variable first
-    if let Ok(key) = std::env::var("ANTHROPIC_API_KEY") {
-        if !key.is_empty() {
-            return Some(key);
-        }
-    }
-
-    // Try loading from .env.local in the project directory (dev) or next to the binary
-    for path in &[".env.local", "../.env.local", "../../.env.local"] {
-        if let Ok(content) = std::fs::read_to_string(path) {
-            for line in content.lines() {
-                let line = line.trim();
-                if let Some(val) = line.strip_prefix("ANTHROPIC_API_KEY=") {
-                    let val = val.trim().trim_matches('"').trim_matches('\'');
-                    if !val.is_empty() {
-                        return Some(val.to_string());
-                    }
-                }
-            }
-        }
-    }
-
-    None
-});
+// Baked in at compile time from .env.local — works in production .app without a server
+const BAKED_API_KEY: Option<&str> = option_env!("ANTHROPIC_API_KEY_BAKED");
 
 fn get_api_key() -> Result<&'static str, String> {
-    API_KEY
+    // 1. Compile-time baked key (production .app)
+    if let Some(key) = BAKED_API_KEY {
+        if !key.is_empty() {
+            return Ok(key);
+        }
+    }
+    // 2. Runtime environment variable (dev / CI)
+    // We use a LazyLock for the runtime fallback
+    static RUNTIME_KEY: LazyLock<Option<String>> = LazyLock::new(|| {
+        std::env::var("ANTHROPIC_API_KEY").ok().filter(|k| !k.is_empty())
+    });
+    RUNTIME_KEY
         .as_deref()
-        .ok_or_else(|| "ANTHROPIC_API_KEY not found. Set it in .env.local or as an environment variable.".to_string())
+        .ok_or_else(|| "ANTHROPIC_API_KEY not found. Add it to .env.local and rebuild.".to_string())
 }
 
 #[derive(Deserialize)]

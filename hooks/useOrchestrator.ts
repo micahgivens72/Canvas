@@ -71,7 +71,14 @@ export function useOrchestrator({
       body: Record<string, unknown>,
       signal: AbortSignal
     ): Promise<T | null> => {
-      return callAgentRoute<T>(route, body, signal);
+      try {
+        return await callAgentRoute<T>(route, body, signal);
+      } catch (err) {
+        if ((err as Error).name === "AbortError") return null;
+        if (signal.aborted) return null;
+        // Re-throw with context so the caller's catch block can toast it
+        throw err;
+      }
     },
     []
   );
@@ -245,11 +252,8 @@ export function useOrchestrator({
       }
     } catch (err) {
       if ((err as Error).name !== "AbortError") {
-        console.error("Triage cycle failed:", err);
-        addToastRef.current(
-          "error",
-          "Canvas encountered an error — try again"
-        );
+        const msg = err instanceof Error ? err.message : String(err);
+        addToastRef.current("error", msg);
       }
       setThinkingRef.current(false);
       setHandRaisedRef.current(false);
@@ -288,26 +292,29 @@ export function useOrchestrator({
       researchAbortRef.current = researchAbort;
       abort.signal.addEventListener("abort", () => researchAbort.abort());
 
-      const result = await callAgent<AgentResult>(
-        "research",
-        {
-          context: question,
-          turns: formatTurns(getLastNRef.current(3)),
-        },
-        researchAbort.signal
-      );
-
-      setThinkingRef.current(false);
-
-      if (abort.signal.aborted) return;
-
-      if (result) {
-        deliverResults([result], false);
-      } else {
-        addToastRef.current(
-          "error",
-          "Canvas couldn't process that — check your connection"
+      try {
+        const result = await callAgent<AgentResult>(
+          "research",
+          {
+            context: question,
+            turns: formatTurns(getLastNRef.current(3)),
+          },
+          researchAbort.signal
         );
+
+        setThinkingRef.current(false);
+        if (abort.signal.aborted) return;
+
+        if (result) {
+          deliverResults([result], false);
+        } else {
+          addToastRef.current("error", "Canvas got an empty response — try again");
+        }
+      } catch (err) {
+        setThinkingRef.current(false);
+        if (abort.signal.aborted) return;
+        const msg = err instanceof Error ? err.message : String(err);
+        addToastRef.current("error", msg);
       }
     },
     [callAgent, formatTurns, deliverResults]

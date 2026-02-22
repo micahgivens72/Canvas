@@ -94,11 +94,10 @@ const ROUTES: Record<string, RouteConfig> = {
     },
   },
   research: {
-    model: "claude-opus-4-6",
+    model: "claude-sonnet-4-6",
     system: RESEARCH_SYSTEM,
     agentType: "researcher",
     maxTokens: 1024,
-    tools: [{ type: "web_search_20250305", name: "web_search" }],
     buildMessage: (body) => {
       const context = body.context as string;
       const turns = (body.turns as Turn[]) || [];
@@ -151,16 +150,11 @@ export async function callAgentRoute<T>(
   body: Record<string, unknown>,
   signal: AbortSignal
 ): Promise<T | null> {
-  try {
-    if (isTauri()) {
-      return await callViaTauri<T>(route, body, signal);
-    }
-    return await callViaFetch<T>(route, body, signal);
-  } catch (err) {
-    if ((err as Error).name === "AbortError") return null;
-    console.error(`Agent ${route} failed:`, err);
-    return null;
+  if (signal.aborted) return null;
+  if (isTauri()) {
+    return callViaTauri<T>(route, body, signal);
   }
+  return callViaFetch<T>(route, body, signal);
 }
 
 // ── Tauri path: invoke Rust command ─────────────────────
@@ -171,16 +165,12 @@ async function callViaTauri<T>(
   signal: AbortSignal
 ): Promise<T | null> {
   const config = ROUTES[route];
-  if (!config) {
-    console.error(`Unknown route: ${route}`);
-    return null;
-  }
+  if (!config) throw new Error(`Unknown agent route: ${route}`);
 
   const { invoke } = await import("@tauri-apps/api/core");
-
-  // Check abort before calling
   if (signal.aborted) return null;
 
+  // invoke throws if Rust returns Err — let it propagate so callers see the real message
   const rawText: string = await invoke("call_anthropic", {
     request: {
       model: config.model,
@@ -192,24 +182,10 @@ async function callViaTauri<T>(
   });
 
   if (signal.aborted) return null;
-
-  if (!rawText) {
-    // Research with no text result
-    if (route === "research") {
-      return {
-        display: "I looked that up but couldn't find anything definitive.",
-        speak: null,
-        sources: [],
-      } as T;
-    }
-    return null;
-  }
+  if (!rawText) return null;
 
   const result = parseAgentResponse<T>(rawText, config.agentType);
-  if (!result.ok) {
-    console.error(`Agent ${route} parse error:`, result.error);
-    return null;
-  }
+  if (!result.ok) throw new Error(`Parse error for ${route}: ${result.error}`);
   return result.data;
 }
 
