@@ -214,6 +214,9 @@ Previous split-panel UI replaced with floating-panel design per `docs/reference-
 - [x] `hooks/useTTS.ts` — queued speech synthesis with 500ms post-speech delay, mic coordination callbacks
 - [x] Chrome browser check via `isSupported` flag + error callback
 - [x] Speech hook tests (21 passing, class-based SpeechRecognition mock)
+- [x] Wired speech hooks into `app/page.tsx` — mic starts on "Start" click, ticker shows live speech
+- [x] `next.config.ts` — `output: "export"` for Tauri production builds
+- [x] Production `.app` bundle built and installed to `/Applications/Canvas.app`
 
 ### Phase 4: Agent Orchestration
 - [ ] `hooks/useOrchestrator.ts`
@@ -243,6 +246,10 @@ Previous split-panel UI replaced with floating-panel design per `docs/reference-
 
 - BUG: Route tests failed — `vi.clearAllMocks()` wiped Anthropic constructor mock → FIX: Use `class MockAnthropic` instead of `vi.fn().mockImplementation()` → RULE: Use class-based mocks for SDK constructors, not `vi.fn().mockImplementation()`
 - BUG: Component tests failed — jsdom doesn't auto-cleanup between tests and doesn't implement `scrollIntoView` → FIX: Added `test/setup.ts` with explicit `cleanup()` afterEach and `Element.prototype.scrollIntoView` stub → RULE: Always configure `test/setup.ts` with RTL cleanup + browser API stubs for jsdom
+- BUG: Speech recognition tests failed — `vi.fn(() => mockInstance)` is not a valid constructor → FIX: Use a real class `SpeechRecognitionConstructor` that assigns to shared mock instance → RULE: Same as route tests — class-based mocks for any constructor
+- BUG: TypeScript build failed — `SpeechRecognition` type not in standard TS lib → FIX: Use `any` type with eslint-disable for Web Speech API objects → RULE: Web Speech API types don't exist in TS, use `any` with eslint-disable
+- BUG: Tauri dev failed — `cargo` not in PATH after rustup install → FIX: Prefix commands with `export PATH="$HOME/.cargo/bin:$PATH"` → RULE: Shell sessions don't inherit rustup PATH, must set explicitly
+- BUG: Tauri identifier warning — `com.canvas.app` ends with `.app` which conflicts with macOS bundle extension → NOTE: Non-breaking warning, change to `com.canvas.desktop` later
 
 ## Decisions Log
 > Decisions made during development. Persists across sessions.
@@ -256,6 +263,8 @@ Previous split-panel UI replaced with floating-panel design per `docs/reference-
 - **UI redesign (Phase 2 rebuild)**: Switched from split-panel (40/60 transcript/canvas) to floating single-panel (520×700 maximizable). Unified "Canvas" voice instead of separate agent-typed cards. Ticker replaces full transcript. Reference: `docs/reference-ui.tsx`.
 - **Inline styles → Tailwind**: Reference uses inline styles for prototyping. Production uses Tailwind classes + CSS custom properties via `globals.css`. Animations defined as CSS keyframes in globals.
 - **Native Mac app (Tauri v2)**: Wrapped Next.js in Tauri v2 for native macOS window. Removed gray backdrop, floating panel sizing, custom maximize button, and rounded corners. Window management handled by macOS natively. Config in `src-tauri/tauri.conf.json`.
+- **Static export for production**: `next.config.ts` uses `output: "export"` so Tauri can bundle static files. API routes excluded from production bundle — will need Tauri commands or sidecar for production agent calls.
+- **Speech attribution**: All speech attributed to first participant (no speaker diarization). Will revisit if multi-speaker detection is needed.
 
 ## Commands
 ```
