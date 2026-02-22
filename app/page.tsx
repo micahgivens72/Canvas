@@ -1,12 +1,15 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { ToastContainer } from "@/components/Toast";
 import { useToast } from "@/hooks/useToast";
+import { useTranscript } from "@/hooks/useTranscript";
+import { useSpeechRecognition } from "@/hooks/useSpeechRecognition";
+import { useTTS } from "@/hooks/useTTS";
 import { TitleBar } from "@/components/TitleBar";
 import { StartScreen, type Participant } from "@/components/StartScreen";
-import { Ticker, type TickerSpeaker } from "@/components/Ticker";
+import { Ticker } from "@/components/Ticker";
 import { CanvasCard } from "@/components/CanvasCard";
 import { UserCard } from "@/components/UserCard";
 import { ThinkingIndicator } from "@/components/ThinkingIndicator";
@@ -35,8 +38,6 @@ export default function Home() {
   const [handRaised, setHandRaised] = useState(false);
   const [input, setInput] = useState("");
   const [canvasItems, setCanvasItems] = useState<CanvasItem[]>([]);
-  const [latestSpeaker, setLatestSpeaker] = useState<TickerSpeaker | null>(null);
-  const [transcriptLength, setTranscriptLength] = useState(0);
   const [isDragOver, setIsDragOver] = useState(false);
   const [droppedFiles, setDroppedFiles] = useState<{ name: string; size: number }[]>([]);
   const [participants] = useState<Participant[]>(DEFAULT_PARTICIPANTS);
@@ -44,12 +45,54 @@ export default function Home() {
   const canvasRef = useRef<HTMLDivElement>(null);
   const { toasts, addToast, removeToast } = useToast();
 
-  // Stub: will be wired to speech/orchestrator hooks in Phase 3-4
-  void addToast;
+  // Stub: will be wired to orchestrator in Phase 4
   void setThinking;
   void setHandRaised;
-  void setLatestSpeaker;
-  void setTranscriptLength;
+
+  // ── Speech hooks ──────────────────────────────────
+  const transcript = useTranscript();
+
+  const speechRecognition = useSpeechRecognition({
+    onResult: useCallback(
+      (text: string) => {
+        // Attribute all speech to first participant for now
+        // (no speaker diarization yet)
+        transcript.add(participants[0], text);
+      },
+      [transcript, participants]
+    ),
+    onError: useCallback(
+      (error: string) => {
+        addToast("error", error);
+      },
+      [addToast]
+    ),
+  });
+
+  const tts = useTTS({
+    onSpeakStart: useCallback(() => {
+      speechRecognition.pause();
+    }, [speechRecognition]),
+    onSpeakEnd: useCallback(() => {
+      speechRecognition.resume();
+    }, [speechRecognition]),
+  });
+
+  // Expose tts for Phase 4 orchestrator
+  void tts;
+
+  // ── Start session ─────────────────────────────────
+  const handleStart = useCallback(() => {
+    setPhase("live");
+
+    if (!speechRecognition.isSupported) {
+      addToast("error", "Speech recognition not supported — use Chrome for mic input");
+      return;
+    }
+
+    // This triggers the browser permission prompt
+    speechRecognition.start();
+  }, [speechRecognition, addToast]);
 
   // Timer
   useEffect(() => {
@@ -119,7 +162,7 @@ export default function Home() {
         {phase === "start" && (
           <StartScreen
             participants={participants}
-            onStart={() => setPhase("live")}
+            onStart={handleStart}
           />
         )}
 
@@ -127,7 +170,7 @@ export default function Home() {
         {phase === "live" && (
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
             {/* Ticker */}
-            <Ticker latest={latestSpeaker} transcriptLength={transcriptLength} />
+            <Ticker latest={transcript.latestSpeaker} transcriptLength={transcript.transcriptLength} />
 
             {/* Canvas area */}
             <div ref={canvasRef} className="flex-1 overflow-y-auto px-4 py-3.5">

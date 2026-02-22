@@ -17,16 +17,15 @@ interface UseSpeechRecognitionOptions {
   onError?: (error: string) => void;
 }
 
-// Extend Window for vendor-prefixed API
-declare global {
-  interface Window {
-    webkitSpeechRecognition: new () => SpeechRecognition;
-  }
-}
+// Web Speech API types (not in standard TS lib)
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type SpeechRecognitionCtor = new () => any;
 
-function getSpeechRecognition(): (new () => SpeechRecognition) | null {
+function getSpeechRecognition(): SpeechRecognitionCtor | null {
   if (typeof window === "undefined") return null;
-  return window.SpeechRecognition || window.webkitSpeechRecognition || null;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const w = window as any;
+  return w.SpeechRecognition || w.webkitSpeechRecognition || null;
 }
 
 export function useSpeechRecognition({
@@ -35,7 +34,8 @@ export function useSpeechRecognition({
 }: UseSpeechRecognitionOptions): SpeechRecognitionHook {
   const [isListening, setIsListening] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const recognitionRef = useRef<SpeechRecognition | null>(null);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const recognitionRef = useRef<any>(null);
   const pausedRef = useRef(false);
   const activeRef = useRef(false);
 
@@ -56,7 +56,8 @@ export function useSpeechRecognition({
     recognition.interimResults = false;
     recognition.lang = "en-US";
 
-    recognition.onresult = (event: SpeechRecognitionEvent) => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    recognition.onresult = (event: any) => {
       const last = event.results[event.results.length - 1];
       if (last?.isFinal) {
         const text = last[0].transcript.trim();
@@ -66,7 +67,8 @@ export function useSpeechRecognition({
       }
     };
 
-    recognition.onerror = (event: SpeechRecognitionErrorEvent) => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    recognition.onerror = (event: any) => {
       const msg =
         event.error === "not-allowed"
           ? "Microphone access denied"
