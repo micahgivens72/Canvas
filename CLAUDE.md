@@ -218,15 +218,19 @@ Previous split-panel UI replaced with floating-panel design per `docs/reference-
 - [x] `next.config.ts` — `output: "export"` for Tauri production builds
 - [x] Production `.app` bundle built and installed to `/Applications/Canvas.app`
 
-### Phase 4: Agent Orchestration
-- [ ] `hooks/useOrchestrator.ts`
-- [ ] Silence detection (2s), turn counter (every 3 turns)
-- [ ] AbortController per cycle
-- [ ] Rate limiter + output queue (15s)
-- [ ] Hand-raise flow (1.5s amber border pulse before thinking)
-- [ ] Parallel dispatch via Promise.allSettled
-- [ ] Thinking indicator while in-flight
-- [ ] Orchestration tests (mocked routes)
+### Phase 4: Agent Orchestration ✅
+- [x] `hooks/useOrchestrator.ts` — full orchestration hook
+- [x] Silence detection (2s) and turn counter (every 3 turns) triggers triage
+- [x] AbortController per cycle — new cycle aborts in-flight previous cycle
+- [x] Rate limiter (15s minimum between contributions) for triage-triggered cycles
+- [x] Hand-raise flow (1.5s amber border pulse → thinking indicator → result delivery)
+- [x] Parallel dispatch via Promise.allSettled with result ordering (facilitator → researcher → connector)
+- [x] Separate AbortController for research (max 1 research at a time)
+- [x] `askDirectly()` for user typed questions — skips triage, goes straight to research
+- [x] Connector gate — skips connector if < 10 transcript turns
+- [x] Error handling — toast on triage failure, graceful null handling for agent errors
+- [x] Wired into `app/page.tsx` — orchestrator drives handRaised, thinking, canvasItems, and TTS
+- [x] Orchestration tests (13 passing, mocked fetch routes)
 
 ### Phase 5: Drag-and-Drop Files
 - [ ] `hooks/useFileContext.ts` (FileReader, 10MB limit, type validation)

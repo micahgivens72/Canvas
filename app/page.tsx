@@ -7,6 +7,7 @@ import { useToast } from "@/hooks/useToast";
 import { useTranscript } from "@/hooks/useTranscript";
 import { useSpeechRecognition } from "@/hooks/useSpeechRecognition";
 import { useTTS } from "@/hooks/useTTS";
+import { useOrchestrator } from "@/hooks/useOrchestrator";
 import { TitleBar } from "@/components/TitleBar";
 import { StartScreen, type Participant } from "@/components/StartScreen";
 import { Ticker } from "@/components/Ticker";
@@ -45,9 +46,10 @@ export default function Home() {
   const canvasRef = useRef<HTMLDivElement>(null);
   const { toasts, addToast, removeToast } = useToast();
 
-  // Stub: will be wired to orchestrator in Phase 4
-  void setThinking;
-  void setHandRaised;
+  // ── Canvas item helper ──────────────────────────────
+  const addCanvasItem = useCallback((text: string) => {
+    setCanvasItems((p) => [...p, { type: "canvas", text, time: Date.now() }]);
+  }, []);
 
   // ── Speech hooks ──────────────────────────────────
   const transcript = useTranscript();
@@ -78,8 +80,20 @@ export default function Home() {
     }, [speechRecognition]),
   });
 
-  // Expose tts for Phase 4 orchestrator
-  void tts;
+  // ── Orchestrator ─────────────────────────────────────
+  const orchestrator = useOrchestrator({
+    getLastN: transcript.lastN,
+    transcriptLength: transcript.transcriptLength,
+    speak: tts.speak,
+    addCanvasItem,
+    setThinking,
+    setHandRaised,
+    addToast: useCallback(
+      (type: "error" | "success", msg: string) => addToast(type, msg),
+      [addToast]
+    ),
+    active: phase === "live",
+  });
 
   // ── Start session ─────────────────────────────────
   const handleStart = useCallback(() => {
@@ -113,7 +127,7 @@ export default function Home() {
     if (!msg || thinking) return;
     setInput("");
     setCanvasItems((p) => [...p, { type: "user", text: msg, time: Date.now() }]);
-    // Phase 4: will trigger orchestrator with direct question
+    orchestrator.askDirectly(msg);
   };
 
   const handleDrop = (e: React.DragEvent) => {
