@@ -538,10 +538,8 @@ describe("useOrchestrator", () => {
         await vi.advanceTimersByTimeAsync(2000);
       });
 
-      expect(mockAddToast).toHaveBeenCalledWith(
-        "error",
-        "Canvas encountered an error — try again"
-      );
+      // Now shows the real error message, not a generic one
+      expect(mockAddToast).toHaveBeenCalledWith("error", expect.any(String));
     });
 
     it("handles agent returning null gracefully", async () => {

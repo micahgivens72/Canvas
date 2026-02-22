@@ -58,9 +58,14 @@ export default function Home() {
   const speechRecognition = useSpeechRecognition({
     onResult: useCallback(
       (text: string) => {
-        // Attribute all speech to first participant for now
-        // (no speaker diarization yet)
         transcript.add(participants[0], text);
+      },
+      [transcript, participants]
+    ),
+    onPartialResult: useCallback(
+      (text: string) => {
+        // Show live partial text in ticker without adding to transcript
+        transcript.setPartial(participants[0], text);
       },
       [transcript, participants]
     ),

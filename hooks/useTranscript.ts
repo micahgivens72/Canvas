@@ -32,11 +32,17 @@ export function useTranscript() {
     []
   );
 
+  // Show partial/live text in ticker without committing to transcript
+  const setPartial = useCallback((speaker: Participant, text: string) => {
+    setLatestSpeaker({ text, person: speaker });
+  }, []);
+
   return {
     entries,
     latestSpeaker,
     transcriptLength: entries.length,
     add,
     lastN,
+    setPartial,
   };
 }

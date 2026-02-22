@@ -14,6 +14,7 @@ export interface SpeechRecognitionHook {
 
 interface UseSpeechRecognitionOptions {
   onResult: (text: string) => void;
+  onPartialResult?: (text: string) => void;
   onError?: (error: string) => void;
 }
 
@@ -38,6 +39,7 @@ function getSpeechRecognition(): SpeechRecognitionCtor | null {
 // ── Tauri native speech recognition ─────────────────────
 function useTauriSpeechRecognition({
   onResult,
+  onPartialResult,
   onError,
 }: UseSpeechRecognitionOptions): SpeechRecognitionHook {
   const [isListening, setIsListening] = useState(false);
@@ -51,6 +53,8 @@ function useTauriSpeechRecognition({
   // Stable refs
   const onResultRef = useRef(onResult);
   onResultRef.current = onResult;
+  const onPartialResultRef = useRef(onPartialResult);
+  onPartialResultRef.current = onPartialResult;
   const onErrorRef = useRef(onError);
   onErrorRef.current = onError;
 
@@ -83,18 +87,27 @@ function useTauriSpeechRecognition({
         (event) => {
           if (pausedRef.current) return;
 
+          const fullText = event.payload.text.trim();
+          if (!fullText) return;
+
           if (event.payload.is_final) {
-            // For final results, extract only the NEW text since last final
-            const fullText = event.payload.text.trim();
-            if (fullText && fullText !== lastTextRef.current) {
-              // SFSpeechRecognizer sends cumulative text — extract the new part
-              const newText = fullText.startsWith(lastTextRef.current)
-                ? fullText.slice(lastTextRef.current.length).trim()
-                : fullText;
-              lastTextRef.current = fullText;
-              if (newText) {
-                onResultRef.current(newText);
-              }
+            // Extract only the NEW text since last final result
+            // SFSpeechRecognizer accumulates text across the session
+            const newText = fullText.startsWith(lastTextRef.current)
+              ? fullText.slice(lastTextRef.current.length).trim()
+              : fullText;
+            lastTextRef.current = fullText;
+            if (newText) {
+              onResultRef.current(newText);
+            }
+          } else {
+            // Partial result — show in ticker for live feedback
+            // Extract the current partial beyond what was already finalized
+            const partial = fullText.startsWith(lastTextRef.current)
+              ? fullText.slice(lastTextRef.current.length).trim()
+              : fullText;
+            if (partial) {
+              onPartialResultRef.current?.(partial);
             }
           }
         }
