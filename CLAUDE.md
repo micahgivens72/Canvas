@@ -188,24 +188,24 @@ Users can drag PDF/image/text/CSV onto Canvas. Read via FileReader, store as con
 - [x] `app/api/connect/route.ts` — Connector (Opus 4.6)
 - [x] Route tests (19 passing, mocked Anthropic SDK)
 
-### Phase 2: Static UI Shell — REBUILDING (new design)
+### Phase 2: Static UI Shell ✅ (redesigned)
 Previous split-panel UI replaced with floating-panel design per `docs/reference-ui.tsx`.
 - [x] `components/ErrorBoundary.tsx` (kept from v1)
 - [x] `components/Toast.tsx` + `hooks/useToast.ts` (kept from v1)
-- [ ] `components/Flower.tsx` — pixel-art brand icon with breathe animation
-- [ ] `components/TitleBar.tsx` — Flower + CANVAS label + status dot + timer + ADDING badge + maximize
-- [ ] `components/StartScreen.tsx` — "Your thinking partner is ready" + participant chips + Start button
-- [ ] `components/Ticker.tsx` — latest speaker one-liner with tickerSlide animation
-- [ ] `components/CanvasCard.tsx` — unified Canvas response card (amber accent, markdown rendering)
-- [ ] `components/UserCard.tsx` — "You asked" user question card
-- [ ] `components/ThinkingIndicator.tsx` — animated dots thinking state
-- [ ] `components/CanvasInput.tsx` — textarea + send button
-- [ ] `components/DropZone.tsx` — full-overlay drop zone with Flower
-- [ ] `components/FileChip.tsx` — dropped file chips
-- [ ] CSS keyframe animations (breathe, fadeUp, tickerSlide, pulse, handPulse, dropGlow, dotPulse)
-- [ ] `app/page.tsx` — floating panel shell wiring all components
-- [ ] Component render tests (updated)
-- [ ] Remove old split-panel components (TopBar, TranscriptPanel, CanvasPanel, agent-typed cards)
+- [x] `components/Flower.tsx` — pixel-art brand icon with breathe animation
+- [x] `components/TitleBar.tsx` — Flower + CANVAS label + status dot + timer + ADDING badge + maximize
+- [x] `components/StartScreen.tsx` — "Your thinking partner is ready" + participant chips + Start button
+- [x] `components/Ticker.tsx` — latest speaker one-liner with tickerSlide animation
+- [x] `components/CanvasCard.tsx` — unified Canvas response card (amber accent, markdown rendering)
+- [x] `components/UserCard.tsx` — "You asked" user question card
+- [x] `components/ThinkingIndicator.tsx` — animated dots thinking state
+- [x] `components/CanvasInput.tsx` — textarea + send button
+- [x] `components/DropZone.tsx` — full-overlay drop zone with Flower
+- [x] `components/FileChip.tsx` — dropped file chips
+- [x] CSS keyframe animations (breathe, fadeUp, tickerSlide, pulse, handPulse, dropGlow, dotPulse)
+- [x] `app/page.tsx` — floating panel shell wiring all components
+- [x] Component render tests (29 passing)
+- [x] Removed old split-panel components (TopBar, TranscriptPanel, CanvasPanel, agent-typed cards)
 
 ### Phase 3: Speech I/O
 - [ ] `hooks/useSpeechRecognition.ts`

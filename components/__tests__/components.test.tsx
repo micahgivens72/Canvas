@@ -2,13 +2,21 @@ import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { ErrorBoundary } from "../ErrorBoundary";
 import { ToastContainer } from "../Toast";
-import { TopBar } from "../layout/TopBar";
-import { TranscriptPanel, type TranscriptEntry } from "../layout/TranscriptPanel";
-import { CanvasPanel } from "../layout/CanvasPanel";
-import { ResearchCard } from "../cards/ResearchCard";
-import { FacilitatorCard } from "../cards/FacilitatorCard";
-import { ConnectorCard } from "../cards/ConnectorCard";
-import { ErrorCard } from "../cards/ErrorCard";
+import { Flower } from "../Flower";
+import { TitleBar } from "../TitleBar";
+import { StartScreen } from "../StartScreen";
+import { Ticker } from "../Ticker";
+import { CanvasCard } from "../CanvasCard";
+import { UserCard } from "../UserCard";
+import { ThinkingIndicator } from "../ThinkingIndicator";
+import { CanvasInput } from "../CanvasInput";
+import { DropZone } from "../DropZone";
+import { FileChipBar } from "../FileChip";
+
+const MOCK_PARTICIPANTS = [
+  { name: "Micah", color: "#C17832", initials: "M" },
+  { name: "Sarah", color: "#3670B5", initials: "S" },
+];
 
 // ─── ErrorBoundary ──────────────────────────────────────────
 
@@ -26,8 +34,6 @@ describe("ErrorBoundary", () => {
     const Boom = () => {
       throw new Error("test crash");
     };
-
-    // Suppress React error boundary console output
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
 
     render(
@@ -39,7 +45,6 @@ describe("ErrorBoundary", () => {
     expect(screen.getByRole("alert")).toBeInTheDocument();
     expect(screen.getByText("Something went wrong")).toBeInTheDocument();
     expect(screen.getByText("test crash")).toBeInTheDocument();
-    expect(screen.getByText("Try again")).toBeInTheDocument();
 
     spy.mockRestore();
   });
@@ -48,7 +53,6 @@ describe("ErrorBoundary", () => {
     const Boom = () => {
       throw new Error("boom");
     };
-
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
 
     render(
@@ -57,13 +61,7 @@ describe("ErrorBoundary", () => {
       </ErrorBoundary>
     );
 
-    expect(screen.getByText("Something went wrong")).toBeInTheDocument();
-
-    // Click "Try again" resets hasError state
-    // Component will throw again, but the point is the button works
     fireEvent.click(screen.getByText("Try again"));
-
-    // After reset, children re-render (and throw again in this case)
     expect(screen.getByRole("alert")).toBeInTheDocument();
 
     spy.mockRestore();
@@ -85,7 +83,6 @@ describe("ToastContainer", () => {
       { id: "1", type: "error" as const, message: "Mic access denied" },
       { id: "2", type: "info" as const, message: "Chrome required" },
     ];
-
     render(<ToastContainer toasts={toasts} onDismiss={() => {}} />);
 
     expect(screen.getByText("Mic access denied")).toBeInTheDocument();
@@ -94,222 +91,252 @@ describe("ToastContainer", () => {
 
   it("calls onDismiss when dismiss button clicked", () => {
     const onDismiss = vi.fn();
-    const toasts = [
-      { id: "t1", type: "error" as const, message: "Error message" },
-    ];
-
-    render(<ToastContainer toasts={toasts} onDismiss={onDismiss} />);
-
+    render(
+      <ToastContainer
+        toasts={[{ id: "t1", type: "error", message: "Error" }]}
+        onDismiss={onDismiss}
+      />
+    );
     fireEvent.click(screen.getByLabelText("Dismiss"));
     expect(onDismiss).toHaveBeenCalledWith("t1");
   });
 });
 
-// ─── TopBar ──────────────────────────────────────────────────
+// ─── Flower ─────────────────────────────────────────────────
 
-describe("TopBar", () => {
-  it("renders logo text", () => {
+describe("Flower", () => {
+  it("renders SVG with correct size", () => {
+    const { container } = render(<Flower size={20} />);
+    const svg = container.querySelector("svg");
+    expect(svg).toBeInTheDocument();
+    expect(svg).toHaveAttribute("width", "20");
+  });
+
+  it("uses default size of 14", () => {
+    const { container } = render(<Flower />);
+    const svg = container.querySelector("svg");
+    expect(svg).toHaveAttribute("width", "14");
+  });
+});
+
+// ─── TitleBar ───────────────────────────────────────────────
+
+describe("TitleBar", () => {
+  it("renders Canvas label", () => {
     render(
-      <TopBar
-        elapsedSeconds={0}
-        participantCount={2}
-        isHandRaised={false}
-        onToggleHand={() => {}}
+      <TitleBar
+        phase="start"
+        elapsed={0}
+        thinking={false}
+        handRaised={false}
+        maximized={false}
+        onToggleMaximize={() => {}}
       />
     );
     expect(screen.getByText("Canvas")).toBeInTheDocument();
   });
 
-  it("formats elapsed time", () => {
+  it("shows timer in live phase", () => {
     render(
-      <TopBar
-        elapsedSeconds={125}
-        participantCount={2}
-        isHandRaised={false}
-        onToggleHand={() => {}}
+      <TitleBar
+        phase="live"
+        elapsed={125}
+        thinking={false}
+        handRaised={false}
+        maximized={false}
+        onToggleMaximize={() => {}}
       />
     );
-    expect(screen.getByText("2:05")).toBeInTheDocument();
+    expect(screen.getByText("02:05")).toBeInTheDocument();
   });
 
-  it("renders participant dots", () => {
+  it("shows ADDING badge when hand raised", () => {
     render(
-      <TopBar
-        elapsedSeconds={0}
-        participantCount={3}
-        isHandRaised={false}
-        onToggleHand={() => {}}
+      <TitleBar
+        phase="live"
+        elapsed={0}
+        thinking={false}
+        handRaised={true}
+        maximized={false}
+        onToggleMaximize={() => {}}
       />
     );
-    const container = screen.getByLabelText("3 participants");
-    expect(container.children).toHaveLength(3);
+    expect(screen.getByText("ADDING")).toBeInTheDocument();
   });
 
-  it("calls onToggleHand when hand button clicked", () => {
-    const onToggle = vi.fn();
+  it("hides timer and status in start phase", () => {
     render(
-      <TopBar
-        elapsedSeconds={0}
-        participantCount={2}
-        isHandRaised={false}
-        onToggleHand={onToggle}
+      <TitleBar
+        phase="start"
+        elapsed={60}
+        thinking={false}
+        handRaised={false}
+        maximized={false}
+        onToggleMaximize={() => {}}
       />
     );
-    fireEvent.click(screen.getByLabelText("Raise hand"));
-    expect(onToggle).toHaveBeenCalled();
+    expect(screen.queryByText("01:00")).not.toBeInTheDocument();
+  });
+
+  it("calls onToggleMaximize", () => {
+    const toggle = vi.fn();
+    render(
+      <TitleBar
+        phase="start"
+        elapsed={0}
+        thinking={false}
+        handRaised={false}
+        maximized={false}
+        onToggleMaximize={toggle}
+      />
+    );
+    fireEvent.click(screen.getByLabelText("Maximize"));
+    expect(toggle).toHaveBeenCalled();
   });
 });
 
-// ─── TranscriptPanel ────────────────────────────────────────
+// ─── StartScreen ────────────────────────────────────────────
 
-describe("TranscriptPanel", () => {
-  it("shows placeholder when empty", () => {
-    render(<TranscriptPanel entries={[]} />);
-    expect(
-      screen.getByText(/Listening for conversation/)
-    ).toBeInTheDocument();
+describe("StartScreen", () => {
+  it("renders heading and description", () => {
+    render(<StartScreen participants={MOCK_PARTICIPANTS} onStart={() => {}} />);
+    expect(screen.getByText("Your thinking partner is ready")).toBeInTheDocument();
   });
 
-  it("renders transcript entries", () => {
-    const entries: TranscriptEntry[] = [
-      { id: "1", speaker: "Alice", text: "Hello everyone", timestamp: 5 },
-      { id: "2", text: "Some noise", timestamp: 10 },
-    ];
+  it("renders participant chips", () => {
+    render(<StartScreen participants={MOCK_PARTICIPANTS} onStart={() => {}} />);
+    expect(screen.getByText("Micah")).toBeInTheDocument();
+    expect(screen.getByText("Sarah")).toBeInTheDocument();
+  });
 
-    render(<TranscriptPanel entries={entries} />);
-
-    expect(screen.getByText("Alice")).toBeInTheDocument();
-    expect(screen.getByText("Hello everyone")).toBeInTheDocument();
-    expect(screen.getByText("Some noise")).toBeInTheDocument();
-    expect(screen.getByText("0:05")).toBeInTheDocument();
-    expect(screen.getByText("0:10")).toBeInTheDocument();
+  it("calls onStart when button clicked", () => {
+    const onStart = vi.fn();
+    render(<StartScreen participants={MOCK_PARTICIPANTS} onStart={onStart} />);
+    fireEvent.click(screen.getByRole("button", { name: /start/i }));
+    expect(onStart).toHaveBeenCalled();
   });
 });
 
-// ─── CanvasPanel ────────────────────────────────────────────
+// ─── Ticker ─────────────────────────────────────────────────
 
-describe("CanvasPanel", () => {
-  it("renders children", () => {
+describe("Ticker", () => {
+  it("shows Listening when no speaker", () => {
+    render(<Ticker latest={null} transcriptLength={0} />);
+    expect(screen.getByText("Listening...")).toBeInTheDocument();
+  });
+
+  it("shows latest speaker text", () => {
     render(
-      <CanvasPanel>
-        <p>Card content</p>
-      </CanvasPanel>
+      <Ticker
+        latest={{
+          text: "I think we should go mobile first",
+          person: { name: "Micah", color: "#C17832", initials: "M" },
+        }}
+        transcriptLength={1}
+      />
     );
-    expect(screen.getByText("Card content")).toBeInTheDocument();
+    expect(screen.getByText(/mobile first/)).toBeInTheDocument();
+  });
+});
+
+// ─── CanvasCard ─────────────────────────────────────────────
+
+describe("CanvasCard", () => {
+  it("renders canvas contribution", () => {
+    render(<CanvasCard text="Here is my analysis of the situation." />);
+    expect(screen.getByLabelText("Canvas contribution")).toBeInTheDocument();
+    expect(screen.getByText("Canvas")).toBeInTheDocument();
+    expect(screen.getByText(/analysis/)).toBeInTheDocument();
+  });
+
+  it("renders bold markdown", () => {
+    render(<CanvasCard text="This is **important** context." />);
+    const bold = screen.getByText("important");
+    expect(bold.tagName).toBe("STRONG");
+  });
+
+  it("handles multi-line text", () => {
+    render(<CanvasCard text={"Line one\n\nLine three"} />);
+    expect(screen.getByText("Line one")).toBeInTheDocument();
+    expect(screen.getByText("Line three")).toBeInTheDocument();
+  });
+});
+
+// ─── UserCard ───────────────────────────────────────────────
+
+describe("UserCard", () => {
+  it("renders user question", () => {
+    render(<UserCard text="What's the timeline?" />);
+    expect(screen.getByLabelText("User question")).toBeInTheDocument();
+    expect(screen.getByText("You asked")).toBeInTheDocument();
+    expect(screen.getByText("What's the timeline?")).toBeInTheDocument();
+  });
+});
+
+// ─── ThinkingIndicator ──────────────────────────────────────
+
+describe("ThinkingIndicator", () => {
+  it("renders with Canvas label and status role", () => {
+    render(<ThinkingIndicator />);
+    expect(screen.getByRole("status")).toBeInTheDocument();
     expect(screen.getByText("Canvas")).toBeInTheDocument();
   });
 });
 
-// ─── ResearchCard ───────────────────────────────────────────
+// ─── CanvasInput ────────────────────────────────────────────
 
-describe("ResearchCard", () => {
-  it("renders display content", () => {
+describe("CanvasInput", () => {
+  it("renders placeholder", () => {
     render(
-      <ResearchCard
-        display="## Acme Corp\nFounded in 2020."
-        speak="Acme Corp was founded in 2020."
-        sources={["https://example.com"]}
-      />
+      <CanvasInput value="" onChange={() => {}} onSend={() => {}} disabled={false} />
     );
-
-    expect(screen.getByLabelText("Research finding")).toBeInTheDocument();
-    expect(screen.getByText("Research")).toBeInTheDocument();
-    expect(screen.getAllByText(/Acme Corp/).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByPlaceholderText("Ask Canvas anything...")).toBeInTheDocument();
   });
 
-  it("renders sources as links", () => {
+  it("calls onSend when send button clicked", () => {
+    const onSend = vi.fn();
     render(
-      <ResearchCard
-        display="Results"
-        speak={null}
-        sources={["https://example.com", "https://other.com"]}
-      />
+      <CanvasInput value="hello" onChange={() => {}} onSend={onSend} disabled={false} />
     );
-
-    const links = screen.getAllByRole("link");
-    expect(links).toHaveLength(2);
-    expect(links[0]).toHaveAttribute("href", "https://example.com");
-    expect(links[1]).toHaveAttribute("href", "https://other.com");
+    fireEvent.click(screen.getByLabelText("Send message"));
+    expect(onSend).toHaveBeenCalled();
   });
 
-  it("renders without sources", () => {
-    render(<ResearchCard display="Just text" speak={null} />);
-    expect(screen.getByText("Just text")).toBeInTheDocument();
-    expect(screen.queryByText("Sources:")).not.toBeInTheDocument();
-  });
-
-  it("renders speak text in quotes", () => {
+  it("calls onSend on Enter key", () => {
+    const onSend = vi.fn();
     render(
-      <ResearchCard display={null} speak="Quick summary" sources={[]} />
+      <CanvasInput value="hello" onChange={() => {}} onSend={onSend} disabled={false} />
     );
-    expect(screen.getByText(/Quick summary/)).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByPlaceholderText("Ask Canvas anything..."), {
+      key: "Enter",
+    });
+    expect(onSend).toHaveBeenCalled();
   });
 });
 
-// ─── FacilitatorCard ────────────────────────────────────────
+// ─── DropZone ───────────────────────────────────────────────
 
-describe("FacilitatorCard", () => {
-  it("renders speak text", () => {
-    render(
-      <FacilitatorCard display={null} speak="What did you mean by 'that deal'?" />
-    );
-
-    expect(screen.getByLabelText("Facilitator question")).toBeInTheDocument();
-    expect(screen.getByText("Facilitator")).toBeInTheDocument();
-    expect(screen.getByText(/that deal/)).toBeInTheDocument();
-  });
-
-  it("renders display content when present", () => {
-    render(
-      <FacilitatorCard display="Decision needed" speak={null} />
-    );
-    expect(screen.getByText("Decision needed")).toBeInTheDocument();
+describe("DropZone", () => {
+  it("renders drop zone text", () => {
+    render(<DropZone maximized={false} />);
+    expect(screen.getByText("Drop into the conversation")).toBeInTheDocument();
+    expect(screen.getByText("Canvas will weave this into context")).toBeInTheDocument();
   });
 });
 
-// ─── ConnectorCard ──────────────────────────────────────────
+// ─── FileChipBar ────────────────────────────────────────────
 
-describe("ConnectorCard", () => {
-  it("renders connection display", () => {
+describe("FileChipBar", () => {
+  it("renders nothing when no files", () => {
+    const { container } = render(<FileChipBar files={[]} />);
+    expect(container.innerHTML).toBe("");
+  });
+
+  it("renders file names", () => {
     render(
-      <ConnectorCard
-        display="This connects to earlier budget discussion."
-        speak="Related to earlier budget talk."
-      />
+      <FileChipBar files={[{ name: "notes.pdf", size: 1024 }, { name: "data.csv", size: 2048 }]} />
     );
-
-    expect(screen.getByLabelText("Connection insight")).toBeInTheDocument();
-    expect(screen.getByText("Connection")).toBeInTheDocument();
-    expect(screen.getByText(/budget discussion/)).toBeInTheDocument();
-  });
-
-  it("renders with only speak", () => {
-    render(<ConnectorCard display={null} speak="Quick connection" />);
-    expect(screen.getByText(/Quick connection/)).toBeInTheDocument();
-  });
-});
-
-// ─── ErrorCard ──────────────────────────────────────────────
-
-describe("ErrorCard", () => {
-  it("renders error message", () => {
-    render(<ErrorCard message="Couldn't complete that research" />);
-
-    expect(screen.getByRole("alert")).toBeInTheDocument();
-    expect(
-      screen.getByText("Couldn't complete that research")
-    ).toBeInTheDocument();
-  });
-
-  it("renders with agent type label", () => {
-    render(
-      <ErrorCard message="Network timeout" agentType="Research" />
-    );
-    expect(screen.getByText("Research Error")).toBeInTheDocument();
-  });
-
-  it("renders generic label when no agent type", () => {
-    render(<ErrorCard message="Something broke" />);
-    expect(screen.getByText("Error")).toBeInTheDocument();
+    expect(screen.getByText("notes.pdf")).toBeInTheDocument();
+    expect(screen.getByText("data.csv")).toBeInTheDocument();
   });
 });
