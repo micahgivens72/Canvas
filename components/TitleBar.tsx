@@ -7,8 +7,6 @@ interface TitleBarProps {
   elapsed: number;
   thinking: boolean;
   handRaised: boolean;
-  maximized: boolean;
-  onToggleMaximize: () => void;
 }
 
 function formatTime(totalSeconds: number): string {
@@ -24,8 +22,6 @@ export function TitleBar({
   elapsed,
   thinking,
   handRaised,
-  maximized,
-  onToggleMaximize,
 }: TitleBarProps) {
   return (
     <div className="flex h-10 shrink-0 items-center border-b border-faint bg-surface px-3.5">
@@ -58,12 +54,6 @@ export function TitleBar({
           </span>
         </div>
       )}
-
-      <button
-        onClick={onToggleMaximize}
-        className="h-3 w-3 rounded-full border-[1.5px] border-faint bg-transparent transition-colors hover:border-accent"
-        aria-label={maximized ? "Restore size" : "Maximize"}
-      />
     </div>
   );
 }

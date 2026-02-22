@@ -2,16 +2,10 @@
 
 import { Flower } from "./Flower";
 
-interface DropZoneProps {
-  maximized: boolean;
-}
-
-export function DropZone({ maximized }: DropZoneProps) {
+export function DropZone() {
   return (
     <div
-      className={`absolute inset-0 z-50 flex flex-col items-center justify-center bg-bg/95 ${
-        maximized ? "rounded-none" : "rounded-[10px]"
-      }`}
+      className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-bg/95"
       role="region"
       aria-label="Drop zone"
     >

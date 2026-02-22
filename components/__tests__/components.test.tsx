@@ -129,8 +129,6 @@ describe("TitleBar", () => {
         elapsed={0}
         thinking={false}
         handRaised={false}
-        maximized={false}
-        onToggleMaximize={() => {}}
       />
     );
     expect(screen.getByText("Canvas")).toBeInTheDocument();
@@ -143,8 +141,6 @@ describe("TitleBar", () => {
         elapsed={125}
         thinking={false}
         handRaised={false}
-        maximized={false}
-        onToggleMaximize={() => {}}
       />
     );
     expect(screen.getByText("02:05")).toBeInTheDocument();
@@ -157,8 +153,6 @@ describe("TitleBar", () => {
         elapsed={0}
         thinking={false}
         handRaised={true}
-        maximized={false}
-        onToggleMaximize={() => {}}
       />
     );
     expect(screen.getByText("ADDING")).toBeInTheDocument();
@@ -171,27 +165,9 @@ describe("TitleBar", () => {
         elapsed={60}
         thinking={false}
         handRaised={false}
-        maximized={false}
-        onToggleMaximize={() => {}}
       />
     );
     expect(screen.queryByText("01:00")).not.toBeInTheDocument();
-  });
-
-  it("calls onToggleMaximize", () => {
-    const toggle = vi.fn();
-    render(
-      <TitleBar
-        phase="start"
-        elapsed={0}
-        thinking={false}
-        handRaised={false}
-        maximized={false}
-        onToggleMaximize={toggle}
-      />
-    );
-    fireEvent.click(screen.getByLabelText("Maximize"));
-    expect(toggle).toHaveBeenCalled();
   });
 });
 
@@ -318,7 +294,7 @@ describe("CanvasInput", () => {
 
 describe("DropZone", () => {
   it("renders drop zone text", () => {
-    render(<DropZone maximized={false} />);
+    render(<DropZone />);
     expect(screen.getByText("Drop into the conversation")).toBeInTheDocument();
     expect(screen.getByText("Canvas will weave this into context")).toBeInTheDocument();
   });

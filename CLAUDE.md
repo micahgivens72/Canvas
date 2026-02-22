@@ -1,11 +1,12 @@
 # CLAUDE.md — Canvas
 
 ## What is Canvas?
-A real-time AI collaborator for in-person conversations. Sits on a shared screen, listens via mic, speaks back, researches topics live, and shows findings on screen. It's a third participant — not a note-taker.
+A native Mac desktop app — a real-time AI collaborator for in-person conversations. Sits on a shared screen, listens via mic, speaks back, researches topics live, and shows findings on screen. It's a third participant — not a note-taker.
 
 ## Tech Stack
+- **Desktop**: Tauri v2 (native macOS wrapper with WebView)
 - Next.js 16 (App Router, TypeScript), Tailwind CSS v4
-- Speech-to-text: Web Speech API (Chrome only)
+- Speech-to-text: Web Speech API
 - Text-to-speech: Web Speech Synthesis API
 - AI: Anthropic Claude API with `web_search_20250305` tool
 - Streaming: Vercel AI SDK (`ai` package) — installed but not used yet; using raw SDK
@@ -107,16 +108,16 @@ fonts: serif (Newsreader), sans (DM Sans), mono (JetBrains Mono)
 ```
 
 ## UI Design Philosophy
-Canvas is a **floating panel** centered on a gray backdrop, not a full-screen app. Think of it like a smart artifact sitting on the shared screen.
+Canvas is a **native Mac desktop app** built with Tauri v2. The app window IS the interface — no floating panel or backdrop. Window size, chrome (close/minimize/maximize), and resizing are handled by the native macOS window manager.
 
 ### Unified Voice
 - All agent output is branded as **"Canvas"** with the amber accent — the multi-agent system is invisible to users.
 - No separate Research/Facilitator/Connector card types. One card style: amber left border, accentLight background, Flower icon + "CANVAS" mono label.
 - Agent types only matter internally (backend routing). The user sees a single thinking partner.
 
-### Layout — Single Panel
-- **Floating window**: 520×700 default, maximizable to fullscreen. Centered on `#CCC8C0` backdrop.
-- **Title bar** (40px): Flower icon + "CANVAS" mono label + status dot + timer + "ADDING" badge when preparing + maximize button.
+### Layout
+- **Window**: 520×700 default, resizable (min 400×500). Native macOS title bar with traffic lights. No custom maximize button.
+- **Title bar** (40px): Flower icon + "CANVAS" mono label + status dot + timer + "ADDING" badge when preparing.
 - **Ticker** (32px): Single-line showing latest speaker — avatar dot + italic quoted text. Replaces a full transcript panel. Animates in with `tickerSlide`.
 - **Canvas area** (flex): Scrolling stream of Canvas contributions + user questions. Auto-scrolls to bottom.
 - **File chips**: Shown in a slim bar above input when files are dropped.
@@ -157,7 +158,7 @@ When Canvas is about to contribute:
 4. Response arrives → canvas card appears with `fadeUp`
 
 ### Drop Zone
-Full overlay on panel with Flower (28px) + "Drop into the conversation" (serif) + "Canvas will weave this into context" (sans, secondary).
+Full overlay on window with Flower (28px) + "Drop into the conversation" (serif) + "Canvas will weave this into context" (sans, secondary).
 
 ## Drag-and-Drop Files
 Users can drag PDF/image/text/CSV onto Canvas. Read via FileReader, store as context, feed to agents on next cycle. Max 10MB. Show file chips in slim bar above input. Show DropZone overlay when dragging.
@@ -193,7 +194,7 @@ Previous split-panel UI replaced with floating-panel design per `docs/reference-
 - [x] `components/ErrorBoundary.tsx` (kept from v1)
 - [x] `components/Toast.tsx` + `hooks/useToast.ts` (kept from v1)
 - [x] `components/Flower.tsx` — pixel-art brand icon with breathe animation
-- [x] `components/TitleBar.tsx` — Flower + CANVAS label + status dot + timer + ADDING badge + maximize
+- [x] `components/TitleBar.tsx` — Flower + CANVAS label + status dot + timer + ADDING badge
 - [x] `components/StartScreen.tsx` — "Your thinking partner is ready" + participant chips + Start button
 - [x] `components/Ticker.tsx` — latest speaker one-liner with tickerSlide animation
 - [x] `components/CanvasCard.tsx` — unified Canvas response card (amber accent, markdown rendering)
@@ -203,7 +204,7 @@ Previous split-panel UI replaced with floating-panel design per `docs/reference-
 - [x] `components/DropZone.tsx` — full-overlay drop zone with Flower
 - [x] `components/FileChip.tsx` — dropped file chips
 - [x] CSS keyframe animations (breathe, fadeUp, tickerSlide, pulse, handPulse, dropGlow, dotPulse)
-- [x] `app/page.tsx` — floating panel shell wiring all components
+- [x] `app/page.tsx` — full-window shell wiring all components
 - [x] Component render tests (29 passing)
 - [x] Removed old split-panel components (TopBar, TranscriptPanel, CanvasPanel, agent-typed cards)
 
@@ -254,11 +255,14 @@ Previous split-panel UI replaced with floating-panel design per `docs/reference-
 - **Chrome check**: Add upfront toast if not Chrome, disable mic gracefully.
 - **UI redesign (Phase 2 rebuild)**: Switched from split-panel (40/60 transcript/canvas) to floating single-panel (520×700 maximizable). Unified "Canvas" voice instead of separate agent-typed cards. Ticker replaces full transcript. Reference: `docs/reference-ui.tsx`.
 - **Inline styles → Tailwind**: Reference uses inline styles for prototyping. Production uses Tailwind classes + CSS custom properties via `globals.css`. Animations defined as CSS keyframes in globals.
+- **Native Mac app (Tauri v2)**: Wrapped Next.js in Tauri v2 for native macOS window. Removed gray backdrop, floating panel sizing, custom maximize button, and rounded corners. Window management handled by macOS natively. Config in `src-tauri/tauri.conf.json`.
 
 ## Commands
 ```
-npm run dev          # Dev server localhost:3000 (Chrome only)
-npm run build        # Production build
+npm run dev          # Dev server localhost:3000 (web only)
+npm run dev:desktop  # Tauri dev — opens native Mac window
+npm run build        # Next.js production build
+npm run build:desktop # Tauri build — produces .app bundle
 npm test             # Run all tests
 npm run test:watch   # Watch mode
 ```

@@ -36,7 +36,7 @@
 }
 
 body {
-  background: var(--backdrop);
+  background: var(--bg);
   color: var(--foreground);
   font-family: var(--font-dm-sans), sans-serif;
   margin: 0;

@@ -5,7 +5,7 @@
  * match the design language, animations, and interaction patterns here.
  *
  * Key design principles:
- * - Single floating panel (520×700, maximizable) on gray backdrop
+ * - Native Mac desktop app (Tauri v2 wrapper) — window IS the app, no backdrop
  * - Unified "Canvas" voice — all agent output branded as Canvas with amber accent
  * - Ticker (not full transcript) — slim bar showing latest speaker
  * - Animations: fadeUp on cards, breathe on Flower, tickerSlide, handPulse, dotPulse
@@ -14,6 +14,7 @@
  * - Hand-raise border pulse when Canvas is preparing a response
  * - Thinking indicator with animated dots
  * - Drop zone overlay with Flower icon
+ * - Window sizing/chrome handled by native macOS, not the app
  */
 
 import { useState, useEffect, useRef, useCallback } from "react";
@@ -97,7 +98,7 @@ async function callCanvas(messages) {
 
 export default function CanvasV3() {
   const [phase, setPhase] = useState("start");
-  const [maximized, setMaximized] = useState(false);
+
   const [transcript, setTranscript] = useState([]);
   const [canvasItems, setCanvasItems] = useState([]);
   const [thinking, setThinking] = useState(false);
@@ -231,8 +232,6 @@ export default function CanvasV3() {
 
   const fmt = s => `${Math.floor(s / 60).toString().padStart(2, "0")}:${(s % 60).toString().padStart(2, "0")}`;
   const latestSpeaker = transcript.length > 0 ? transcript[transcript.length - 1] : null;
-  const W = maximized ? "100vw" : 520;
-  const H = maximized ? "100vh" : 700;
 
   // Render markdown-ish text with **bold** and numbered lists
   const renderText = (text) => {
@@ -265,8 +264,7 @@ export default function CanvasV3() {
 
   return (
     <div style={{
-      width: "100vw", height: "100vh", display: "flex", alignItems: "center", justifyContent: "center",
-      background: "#CCC8C0", fontFamily: T.sans,
+      width: "100vw", height: "100vh", fontFamily: T.sans,
     }}>
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,wght@0,400;0,500;1,400;1,500&display=swap');
@@ -275,16 +273,12 @@ export default function CanvasV3() {
         @keyframes fadeUp { from{opacity:0;transform:translateY(5px)} to{opacity:1;transform:translateY(0)} }
         @keyframes tickerSlide { from{opacity:0;transform:translateY(3px)} to{opacity:1;transform:translateY(0)} }
         @keyframes handPulse {
-          0%,100% { box-shadow: inset 0 0 0 0px ${T.accent}00, 0 16px 60px rgba(10,10,10,0.16); }
-          50% { box-shadow: inset 0 0 0 2.5px ${T.accent}, 0 16px 60px rgba(10,10,10,0.16); }
+          0%,100% { box-shadow: inset 0 0 0 0px ${T.accent}00; }
+          50% { box-shadow: inset 0 0 0 2.5px ${T.accent}; }
         }
         @keyframes dropGlow {
           0%,100% { box-shadow: inset 0 0 0 2px ${T.accent}30; }
           50% { box-shadow: inset 0 0 0 2px ${T.accent}; }
-        }
-        @keyframes thinking {
-          0% { background-position: -200px 0; }
-          100% { background-position: 200px 0; }
         }
         @keyframes dotPulse {
           0%,100% { opacity: 0.3; }
@@ -301,12 +295,10 @@ export default function CanvasV3() {
         onDragLeave={() => setIsDragOver(false)}
         onDrop={handleDrop}
         style={{
-          width: W, height: H, maxWidth: "100vw", maxHeight: "100vh",
-          background: T.bg, borderRadius: maximized ? 0 : 10,
-          boxShadow: handRaised ? undefined : isDragOver ? undefined : "0 16px 60px rgba(10,10,10,0.16), 0 2px 6px rgba(10,10,10,0.04)",
+          width: "100%", height: "100%",
+          background: T.bg,
           animation: handRaised ? "handPulse 1.2s ease infinite" : isDragOver ? "dropGlow 1s ease infinite" : "none",
           display: "flex", flexDirection: "column", overflow: "hidden",
-          transition: "width 0.4s cubic-bezier(0.16,1,0.3,1), height 0.4s cubic-bezier(0.16,1,0.3,1), border-radius 0.3s",
           position: "relative",
         }}
       >
@@ -315,7 +307,6 @@ export default function CanvasV3() {
           <div style={{
             position: "absolute", inset: 0, zIndex: 100, background: "rgba(245,243,239,0.94)",
             display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column",
-            borderRadius: maximized ? 0 : 10,
           }}>
             <Flower size={28} />
             <p style={{ fontFamily: T.serif, fontSize: 16, color: T.ink, marginTop: 14 }}>Drop into the conversation</p>
@@ -347,13 +338,6 @@ export default function CanvasV3() {
             </div>
           )}
 
-          <button onClick={() => setMaximized(!maximized)} style={{
-            width: 12, height: 12, borderRadius: "50%", border: `1.5px solid ${T.faint}`,
-            background: "transparent", cursor: "pointer", transition: "border-color 0.2s",
-          }}
-            onMouseEnter={e => e.currentTarget.style.borderColor = T.accent}
-            onMouseLeave={e => e.currentTarget.style.borderColor = T.faint}
-          />
         </div>
 
         {/* START SCREEN */}
