@@ -208,12 +208,12 @@ Previous split-panel UI replaced with floating-panel design per `docs/reference-
 - [x] Component render tests (29 passing)
 - [x] Removed old split-panel components (TopBar, TranscriptPanel, CanvasPanel, agent-typed cards)
 
-### Phase 3: Speech I/O
-- [ ] `hooks/useSpeechRecognition.ts`
-- [ ] `hooks/useTTS.ts` (queue + mic pause/resume)
-- [ ] `hooks/useTranscript.ts`
-- [ ] Chrome browser check + toast
-- [ ] Speech hook tests (mocked browser APIs)
+### Phase 3: Speech I/O ✅
+- [x] `hooks/useTranscript.ts` — transcript state management with lastN() for agent input
+- [x] `hooks/useSpeechRecognition.ts` — Web Speech API wrapper with pause/resume for TTS coordination
+- [x] `hooks/useTTS.ts` — queued speech synthesis with 500ms post-speech delay, mic coordination callbacks
+- [x] Chrome browser check via `isSupported` flag + error callback
+- [x] Speech hook tests (21 passing, class-based SpeechRecognition mock)
 
 ### Phase 4: Agent Orchestration
 - [ ] `hooks/useOrchestrator.ts`
