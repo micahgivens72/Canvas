@@ -17,6 +17,7 @@ import { ThinkingIndicator } from "@/components/ThinkingIndicator";
 import { CanvasInput } from "@/components/CanvasInput";
 import { DropZone } from "@/components/DropZone";
 import { FileChipBar } from "@/components/FileChip";
+import { useFileContext } from "@/hooks/useFileContext";
 import { Flower } from "@/components/Flower";
 
 export interface CanvasItem {
@@ -40,8 +41,8 @@ export default function Home() {
   const [input, setInput] = useState("");
   const [canvasItems, setCanvasItems] = useState<CanvasItem[]>([]);
   const [isDragOver, setIsDragOver] = useState(false);
-  const [droppedFiles, setDroppedFiles] = useState<{ name: string; size: number }[]>([]);
   const [participants] = useState<Participant[]>(DEFAULT_PARTICIPANTS);
+  const fileContext = useFileContext();
 
   const canvasRef = useRef<HTMLDivElement>(null);
   const { toasts, addToast, removeToast } = useToast();
@@ -130,15 +131,15 @@ export default function Home() {
     orchestrator.askDirectly(msg);
   };
 
-  const handleDrop = (e: React.DragEvent) => {
+  const handleDrop = async (e: React.DragEvent) => {
     e.preventDefault();
     setIsDragOver(false);
     const files = Array.from(e.dataTransfer.files);
     if (files.length) {
-      setDroppedFiles((p) => [
-        ...p,
-        ...files.map((f) => ({ name: f.name, size: f.size })),
-      ]);
+      const errors = await fileContext.addFiles(files);
+      for (const err of errors) {
+        addToast("error", err);
+      }
     }
   };
 
@@ -210,7 +211,7 @@ export default function Home() {
             </div>
 
             {/* File chips */}
-            <FileChipBar files={droppedFiles} />
+            <FileChipBar files={fileContext.files} />
 
             {/* Input */}
             <CanvasInput
