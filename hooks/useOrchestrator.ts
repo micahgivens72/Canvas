@@ -315,8 +315,15 @@ export function useOrchestrator({
 
       setThinkingRef.current(false);
 
-      if (result && !abort.signal.aborted) {
+      if (abort.signal.aborted) return;
+
+      if (result) {
         deliverResults([result], false);
+      } else {
+        addToastRef.current(
+          "error",
+          "Canvas couldn't process that — check your connection"
+        );
       }
     },
     [callAgent, formatTurns, deliverResults]
