@@ -65,6 +65,18 @@ function useTauriSpeechRecognition({
       const { invoke } = await import("@tauri-apps/api/core");
       const { listen } = await import("@tauri-apps/api/event");
 
+      // Request speech recognition permission — triggers macOS dialog
+      const permStatus = await invoke<string>("request_speech_permission");
+
+      if (permStatus === "denied") {
+        throw new Error(
+          "Speech recognition denied — open System Settings → Privacy & Security → Speech Recognition and enable Canvas"
+        );
+      }
+      if (permStatus === "restricted") {
+        throw new Error("Speech recognition is restricted on this device");
+      }
+
       // Listen for speech results from Rust backend
       const unlisten = await listen<{ text: string; is_final: boolean }>(
         "speech-result",
@@ -90,11 +102,11 @@ function useTauriSpeechRecognition({
 
       unlistenRef.current = unlisten;
 
-      // Start native speech recognition
+      // Start native speech recognition + microphone (triggers mic dialog)
       await invoke("start_listening");
       setIsListening(true);
     } catch (err) {
-      const msg = `Speech recognition error: ${err}`;
+      const msg = err instanceof Error ? err.message : `Speech recognition error: ${err}`;
       setError(msg);
       setIsListening(false);
       activeRef.current = false;

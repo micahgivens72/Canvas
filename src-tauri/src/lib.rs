@@ -14,6 +14,7 @@ pub fn run() {
       Ok(())
     })
     .invoke_handler(tauri::generate_handler![
+      speech::request_speech_permission,
       speech::start_listening,
       speech::stop_listening,
     ])

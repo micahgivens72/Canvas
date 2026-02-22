@@ -1,5 +1,5 @@
 use std::ptr::NonNull;
-use std::sync::{Arc, Mutex};
+use std::sync::{mpsc, Arc, Mutex};
 use tauri::{AppHandle, Emitter};
 
 use objc2::rc::Retained;
@@ -9,6 +9,7 @@ use objc2_foundation::NSError;
 use objc2_speech::{
     SFSpeechAudioBufferRecognitionRequest, SFSpeechRecognitionRequest,
     SFSpeechRecognitionResult, SFSpeechRecognitionTask, SFSpeechRecognizer,
+    SFSpeechRecognizerAuthorizationStatus,
 };
 
 use block2::RcBlock;
@@ -36,8 +37,61 @@ struct SpeechEvent {
     is_final: bool,
 }
 
+/// Request speech recognition permission from macOS.
+/// Returns "authorized", "denied", "restricted", or "not_determined".
+#[tauri::command]
+pub fn request_speech_permission() -> Result<String, String> {
+    let (tx, rx) = mpsc::channel();
+
+    unsafe {
+        let handler = RcBlock::new(move |status: SFSpeechRecognizerAuthorizationStatus| {
+            let _ = tx.send(status);
+        });
+
+        SFSpeechRecognizer::requestAuthorization(&handler);
+    }
+
+    // Wait for the authorization callback (macOS shows dialog if needed)
+    let status = rx
+        .recv_timeout(std::time::Duration::from_secs(60))
+        .map_err(|_| "Timed out waiting for speech permission".to_string())?;
+
+    let result = if status == SFSpeechRecognizerAuthorizationStatus::Authorized {
+        "authorized"
+    } else if status == SFSpeechRecognizerAuthorizationStatus::Denied {
+        "denied"
+    } else if status == SFSpeechRecognizerAuthorizationStatus::Restricted {
+        "restricted"
+    } else {
+        "not_determined"
+    };
+
+    Ok(result.to_string())
+}
+
 #[tauri::command]
 pub fn start_listening(app: AppHandle) -> Result<(), String> {
+    // Check authorization status first
+    let auth_status = unsafe { SFSpeechRecognizer::authorizationStatus() };
+
+    if auth_status == SFSpeechRecognizerAuthorizationStatus::Denied {
+        return Err(
+            "Speech recognition denied. Open System Settings → Privacy & Security → Speech Recognition and enable Canvas."
+                .to_string(),
+        );
+    }
+
+    if auth_status == SFSpeechRecognizerAuthorizationStatus::Restricted {
+        return Err("Speech recognition is restricted on this device.".to_string());
+    }
+
+    if auth_status != SFSpeechRecognizerAuthorizationStatus::Authorized {
+        return Err(
+            "Speech recognition not authorized. Call request_speech_permission first."
+                .to_string(),
+        );
+    }
+
     let mut state = SPEECH.lock().map_err(|e| e.to_string())?;
 
     // Stop any existing session
@@ -79,20 +133,19 @@ pub fn start_listening(app: AppHandle) -> Result<(), String> {
             },
         );
 
-        // The method expects *mut Block — convert from RcBlock
         let tap_ptr: *mut block2::Block<
             dyn Fn(NonNull<AVAudioPCMBuffer>, NonNull<AVAudioTime>),
         > = &*tap_block as *const _ as *mut _;
 
         input_node.installTapOnBus_bufferSize_format_block(bus, 1024, Some(&format), tap_ptr);
 
-        // Start audio engine
+        // Start audio engine (this triggers macOS microphone permission dialog)
         engine.prepare();
         engine
             .startAndReturnError()
             .map_err(|e| format!("Failed to start audio engine: {}", e))?;
 
-        // Start recognition task with result handler
+        // Start recognition task
         let app_clone = app.clone();
         let result_handler = RcBlock::new(
             move |result: *mut SFSpeechRecognitionResult, error: *mut NSError| {
@@ -113,7 +166,6 @@ pub fn start_listening(app: AppHandle) -> Result<(), String> {
             },
         );
 
-        // Upcast SFSpeechAudioBufferRecognitionRequest to SFSpeechRecognitionRequest
         let request_ref: &SFSpeechRecognitionRequest = std::mem::transmute(&*request);
 
         let task = recognizer.recognitionTaskWithRequest_resultHandler(
