@@ -3,6 +3,7 @@
 import { useCallback, useRef, useEffect } from "react";
 import type { TranscriptEntry } from "@/hooks/useTranscript";
 import type { TriageResponse } from "@/lib/parseAgentResponse";
+import { callAgentRoute } from "@/lib/agentClient";
 
 const SILENCE_MS = 2000;
 const TURN_TRIGGER = 3;
@@ -63,31 +64,14 @@ export function useOrchestrator({
     return entries.map((e) => ({ speaker: e.speaker.name, text: e.text }));
   }, []);
 
-  // ── Call an agent API route ──
+  // ── Call an agent (auto-detects Tauri vs web) ──
   const callAgent = useCallback(
     async <T = AgentResult>(
       route: string,
       body: Record<string, unknown>,
       signal: AbortSignal
     ): Promise<T | null> => {
-      try {
-        const res = await fetch(`/api/${route}`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-          signal,
-        });
-        if (!res.ok) {
-          const err = await res.json().catch(() => ({}));
-          console.error(`Agent ${route} error:`, err);
-          return null;
-        }
-        return await res.json();
-      } catch (err) {
-        if ((err as Error).name === "AbortError") return null;
-        console.error(`Agent ${route} failed:`, err);
-        return null;
-      }
+      return callAgentRoute<T>(route, body, signal);
     },
     []
   );

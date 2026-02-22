@@ -11,7 +11,8 @@
     "test:watch": "vitest --watch",
     "tauri": "tauri",
     "dev:desktop": "tauri dev",
-    "build:desktop": "tauri build"
+    "build:desktop": "tauri build && codesign -s - -f --entitlements src-tauri/Entitlements.plist src-tauri/target/release/bundle/macos/Canvas.app",
+    "install:desktop": "npm run build:desktop && cp -R src-tauri/target/release/bundle/macos/Canvas.app /Applications/Canvas.app"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.78.0",

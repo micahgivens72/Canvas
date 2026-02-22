@@ -1,3 +1,4 @@
+mod agents;
 mod speech;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -17,6 +18,7 @@ pub fn run() {
       speech::request_speech_permission,
       speech::start_listening,
       speech::stop_listening,
+      agents::call_anthropic,
     ])
     .run(tauri::generate_context!())
     .expect("error while running tauri application");

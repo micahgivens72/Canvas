@@ -24,6 +24,11 @@ log = "0.4"
 tauri = { version = "2.10.0", features = [] }
 tauri-plugin-log = "2"
 
+# HTTP client for Anthropic API calls
+reqwest = { version = "0.12", features = ["json", "rustls-tls"], default-features = false }
+tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
+dotenvy = "0.15"
+
 # Native macOS speech recognition
 objc2 = "0.6"
 objc2-foundation = { version = "0.3", features = ["NSString", "NSLocale", "NSError", "NSArray"] }
