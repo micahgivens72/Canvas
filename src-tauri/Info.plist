@@ -4,5 +4,7 @@
 <dict>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Canvas needs microphone access to listen to your conversation and provide real-time AI assistance.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Canvas uses speech recognition to transcribe your conversation in real time.</string>
 </dict>
 </plist>

@@ -17,6 +17,13 @@ interface UseSpeechRecognitionOptions {
   onError?: (error: string) => void;
 }
 
+// Detect if we're running inside Tauri
+function isTauri(): boolean {
+  if (typeof window === "undefined") return false;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return !!(window as any).__TAURI_INTERNALS__;
+}
+
 // Web Speech API types (not in standard TS lib)
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type SpeechRecognitionCtor = new () => any;
@@ -28,7 +35,135 @@ function getSpeechRecognition(): SpeechRecognitionCtor | null {
   return w.SpeechRecognition || w.webkitSpeechRecognition || null;
 }
 
-export function useSpeechRecognition({
+// ── Tauri native speech recognition ─────────────────────
+function useTauriSpeechRecognition({
+  onResult,
+  onError,
+}: UseSpeechRecognitionOptions): SpeechRecognitionHook {
+  const [isListening, setIsListening] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const activeRef = useRef(false);
+  const pausedRef = useRef(false);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const unlistenRef = useRef<(() => void) | null>(null);
+  const lastTextRef = useRef("");
+
+  // Stable refs
+  const onResultRef = useRef(onResult);
+  onResultRef.current = onResult;
+  const onErrorRef = useRef(onError);
+  onErrorRef.current = onError;
+
+  const start = useCallback(async () => {
+    setError(null);
+    pausedRef.current = false;
+    activeRef.current = true;
+    lastTextRef.current = "";
+
+    try {
+      // Dynamic import to avoid SSR issues
+      const { invoke } = await import("@tauri-apps/api/core");
+      const { listen } = await import("@tauri-apps/api/event");
+
+      // Listen for speech results from Rust backend
+      const unlisten = await listen<{ text: string; is_final: boolean }>(
+        "speech-result",
+        (event) => {
+          if (pausedRef.current) return;
+
+          if (event.payload.is_final) {
+            // For final results, extract only the NEW text since last final
+            const fullText = event.payload.text.trim();
+            if (fullText && fullText !== lastTextRef.current) {
+              // SFSpeechRecognizer sends cumulative text — extract the new part
+              const newText = fullText.startsWith(lastTextRef.current)
+                ? fullText.slice(lastTextRef.current.length).trim()
+                : fullText;
+              lastTextRef.current = fullText;
+              if (newText) {
+                onResultRef.current(newText);
+              }
+            }
+          }
+        }
+      );
+
+      unlistenRef.current = unlisten;
+
+      // Start native speech recognition
+      await invoke("start_listening");
+      setIsListening(true);
+    } catch (err) {
+      const msg = `Speech recognition error: ${err}`;
+      setError(msg);
+      setIsListening(false);
+      activeRef.current = false;
+      onErrorRef.current?.(msg);
+    }
+  }, []);
+
+  const stop = useCallback(async () => {
+    activeRef.current = false;
+    pausedRef.current = false;
+
+    try {
+      const { invoke } = await import("@tauri-apps/api/core");
+      await invoke("stop_listening");
+    } catch {
+      // Ignore errors on stop
+    }
+
+    if (unlistenRef.current) {
+      unlistenRef.current();
+      unlistenRef.current = null;
+    }
+
+    setIsListening(false);
+  }, []);
+
+  const pause = useCallback(async () => {
+    pausedRef.current = true;
+
+    try {
+      const { invoke } = await import("@tauri-apps/api/core");
+      await invoke("stop_listening");
+    } catch {
+      // Ignore
+    }
+
+    setIsListening(false);
+  }, []);
+
+  const resume = useCallback(async () => {
+    if (!activeRef.current) return;
+    pausedRef.current = false;
+
+    try {
+      const { invoke } = await import("@tauri-apps/api/core");
+      await invoke("start_listening");
+      setIsListening(true);
+    } catch {
+      // Ignore
+    }
+  }, []);
+
+  // Cleanup on unmount
+  useEffect(() => {
+    return () => {
+      if (unlistenRef.current) {
+        unlistenRef.current();
+      }
+      import("@tauri-apps/api/core")
+        .then(({ invoke }) => invoke("stop_listening"))
+        .catch(() => {});
+    };
+  }, []);
+
+  return { isListening, isSupported: true, error, start, stop, pause, resume };
+}
+
+// ── Web Speech API recognition (Chrome only) ───────────
+function useWebSpeechRecognition({
   onResult,
   onError,
 }: UseSpeechRecognitionOptions): SpeechRecognitionHook {
@@ -39,9 +174,9 @@ export function useSpeechRecognition({
   const pausedRef = useRef(false);
   const activeRef = useRef(false);
 
-  const isSupported = typeof window !== "undefined" && getSpeechRecognition() !== null;
+  const isSupported =
+    typeof window !== "undefined" && getSpeechRecognition() !== null;
 
-  // Stable refs for callbacks
   const onResultRef = useRef(onResult);
   onResultRef.current = onResult;
   const onErrorRef = useRef(onError);
@@ -76,7 +211,6 @@ export function useSpeechRecognition({
             ? "No speech detected"
             : `Speech recognition error: ${event.error}`;
 
-      // no-speech is not a fatal error — recognition continues
       if (event.error === "no-speech") return;
 
       setError(msg);
@@ -86,12 +220,11 @@ export function useSpeechRecognition({
     };
 
     recognition.onend = () => {
-      // Auto-restart if we're still supposed to be listening and not paused
       if (activeRef.current && !pausedRef.current) {
         try {
           recognition.start();
         } catch {
-          // Already started — ignore
+          // Already started
         }
       } else {
         setIsListening(false);
@@ -161,7 +294,6 @@ export function useSpeechRecognition({
     }
   }, [createRecognition]);
 
-  // Cleanup on unmount
   useEffect(() => {
     return () => {
       if (recognitionRef.current) {
@@ -172,4 +304,18 @@ export function useSpeechRecognition({
   }, []);
 
   return { isListening, isSupported, error, start, stop, pause, resume };
+}
+
+// ── Main export: auto-detect Tauri vs web ───────────────
+export function useSpeechRecognition(
+  options: UseSpeechRecognitionOptions
+): SpeechRecognitionHook {
+  // In Tauri, use native macOS speech recognition
+  // In browser, use Web Speech API (Chrome only)
+  if (isTauri()) {
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    return useTauriSpeechRecognition(options);
+  }
+  // eslint-disable-next-line react-hooks/rules-of-hooks
+  return useWebSpeechRecognition(options);
 }

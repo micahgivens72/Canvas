@@ -1,3 +1,5 @@
+mod speech;
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
   tauri::Builder::default()
@@ -11,6 +13,10 @@ pub fn run() {
       }
       Ok(())
     })
+    .invoke_handler(tauri::generate_handler![
+      speech::start_listening,
+      speech::stop_listening,
+    ])
     .run(tauri::generate_context!())
     .expect("error while running tauri application");
 }
